@@ -53,6 +53,7 @@ void c5_ha_set_sensor_float(int idx, float value);
 void c5_ha_set_sensor_float_attrs(int idx, float value, const char *attrs_json_obj);
 void c5_ha_set_sensor_text(int idx, const char *text, const char *attrs_json_obj);
 void c5_ha_set_switch_state(int idx, bool state);
+void c5_ha_broadcast_discovery(void);
 
 esp_err_t c5_ha_send_entity_action(const char *action, const char *ha_entity_id);
 

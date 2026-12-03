@@ -1,0 +1,7 @@
+dependencies:
+  espressif/esp-zboss-lib: "==1.6.4"
+  espressif/esp-zigbee-lib: "==1.6.8"
+  espressif/cjson: "==1.7.19~2"
+  espressif/mdns: "==1.15.1"
+  idf:
+    version: ">=5.0.0"

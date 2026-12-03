@@ -13,7 +13,7 @@ This step-by-step guide is written for everyday smart home users who want to tak
 
 | What Devices You Have / What You Want to Do | Firmware Role to Flash | Where to Plug It In | How Many C5 Boards |
 | --- | --- | --- | --- |
-| You have **Zigbee devices** (thermometers, contact sensors, motion sensors, switches/plugs with a Zigbee logo—e.g., Aqara, Tuya, IKEA, SONOFF) and want to connect them to HA | **T1 · USB Zigbee 3.0 Coordinator** | Plug directly into a USB port on your Home Assistant host | 1 board |
+| You have **Zigbee devices** (thermometers, contact sensors, motion sensors, switches/plugs/bulbs with a Zigbee logo—e.g., Aqara, Xiaomi, Tuya, IKEA, SONOFF) and want direct HA integration without extra add-ons | **T1 · 5G Zigbee 3.0 Direct Gateway** | Plug into any USB wall charger in your living room | 1 board |
 | You have **Thread / Matter devices** (bulbs, smart plugs, door sensors, or locks with a Thread or Matter logo) and your HA host has a free USB port | **T2 · USB Thread Border Stick** *(easiest & most reliable)* | Plug directly into a USB port on your Home Assistant host | 1 board |
 | You have **Bluetooth thermometers**, or want **room-follow lighting** using your phone, watch, or Bluetooth tag ("turn on the light in whichever room I walk into") | **T3 · 5G BLE Proxy & Room Node** | Plug into a standard USB wall charger in each room | 1 per room |
 | You have **Thread devices**, and your HA runs inside a VM / NAS or is locked inside a metal cabinet where plugging in a USB stick is inconvenient | **T4 · 5G Wireless Thread Border Router** | Plug into any USB wall charger in your living room | 1 board |
@@ -34,8 +34,8 @@ Take the black flexible patch antenna out of your XIAO ESP32-C5 box, align its t
 - Use a phone data cable or any USB-C cable confirmed to carry data (charge-only cables bundled with desk fans cannot transfer firmware).
 - Browser flashing uses Web Serial—open the flasher page in desktop **Chrome** or **Edge** (Safari and mobile browsers do not support serial flashing).
 
-### 3. Install the `Seeed HA Discovery` Integration Once (Used by T3 / T4 / T5 / T8 / T9)
-If you plan to use any of the five 5 GHz Wi‑Fi tools (**T3, T4, T5, T8, T9**), install this integration once in Home Assistant (skip if already installed):
+### 3. Install the `Seeed HA Discovery` Integration Once (Used by T1 / T3 / T4 / T5 / T8 / T9)
+If you plan to use any of the six 5 GHz Wi‑Fi tools (**T1, T3, T4, T5, T8, T9**), install this integration once in Home Assistant (skip if already installed):
 - **Option A (via HACS)**: In Home Assistant, open `HACS` → top-right `⋮` → `Custom repositories` → enter `https://github.com/Seeed-Projects/Seeed-Homeassistant-Discovery` and choose `Integration` → install **Seeed HA Discovery** → restart Home Assistant.
 - **Option B (Manual folder copy)**: Copy the `Seeed-Homeassistant-Discovery/custom_components/seeed_ha_discovery` folder into your Home Assistant `config/custom_components/seeed_ha_discovery` directory → restart Home Assistant.
 
@@ -51,8 +51,8 @@ If you plan to use any of the five 5 GHz Wi‑Fi tools (**T3, T4, T5, T8, T9**),
    > 💡 **Don't see that port?** First try another USB-C data cable. If it still doesn't show up, hold down the tiny **`BOOT`** button (`B`) on the board while plugging in the USB cable, then release `BOOT`—the port will appear right away.
 5. Click **`Install ...`** → check **`Erase device`** → click **`Install`**, and wait about a minute until `Installation complete!` appears.
 
-### Step 2: Connect 5 GHz Wi‑Fi & Add to Home Assistant (Only for T3 / T4 / T5 / T8 / T9)
-> `T1, T2, T6, T7` do not use Wi‑Fi—skip straight to their chapters in Section 4 after flashing.
+### Step 2: Connect 5 GHz Wi‑Fi & Add to Home Assistant (Only for T1 / T3 / T4 / T5 / T8 / T9)
+> `T2, T6, T7` do not use Wi‑Fi—skip straight to their chapters in Section 4 after flashing.
 
 1. **Enter your 5 GHz Wi‑Fi right in the post-flash popup (Recommended)**: When flashing finishes, click **`Configure Wi-Fi`** → choose your home **5 GHz Wi‑Fi network** (these five tools connect exclusively on the fast, uncongested **5 GHz band**, such as your `_5G` SSID or a dual-band SSID with 5 GHz enabled) → enter your password and click **Connect**. Once connected, you can click `Visit Device` to inspect its built-in status page.
    > 💡 **Closed the popup by accident?** On your phone or computer Wi‑Fi list, connect to the open hotspot **`Seeed-C5-xxx`** (no password), open `http://192.168.4.1` in a browser, enter your 5 GHz Wi‑Fi SSID and password, and click Save.
@@ -69,33 +69,17 @@ If you plan to use any of the five 5 GHz Wi‑Fi tools (**T3, T4, T5, T8, T9**),
 
 ---
 
-### [T1] USB Zigbee 3.0 Coordinator — Connect Your Zigbee Sensors & Switches to HA
+### [T1] 5G Zigbee 3.0 Direct Gateway — Connect Zigbee Devices Straight into Seeed HA Discovery
 
-- **When to use it**: You have Aqara, Xiaomi Zigbee, Tuya, IKEA, or SONOFF thermometers, door sensors, motion sensors, or switches/plugs marked **Zigbee**, and your Home Assistant doesn't have a Zigbee dongle yet.
+- **When to use it**: You have Aqara, Xiaomi, Tuya, IKEA, or SONOFF thermometers, door sensors, motion sensors, plugs, switches, or bulbs marked **Zigbee**, and want direct Home Assistant integration via `Seeed HA Discovery`—**zero Mosquitto, zero Zigbee2MQTT, and no host USB port required**.
 - **Step-by-step instructions**:
-  1. **Flash & move to your HA host**: Flash **T1** in the browser, unplug the C5 from your computer, and **plug it into a USB port on your Home Assistant machine** (yellow LED turns solid ON).
-  2. **Find the stick's real USB path in Home Assistant**:
-     - Open HA **`Settings` → `System` → `Hardware`** → click **`All Hardware`**;
-     - Type `Espressif` in the search box;
-     - Find the line starting with `/dev/serial/by-id/` (it looks like `/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_XX:XX:XX:XX:XX:XX-if00`) and **copy the entire line**.
-  3. **Install & configure Zigbee2MQTT (where the card's copied YAML goes!)**:
-     - Open HA **`Settings` → `Add-ons` → `Add-on Store`**: make sure the official **`Mosquitto broker`** add-on is installed and started; then install **`Zigbee2MQTT`** (if not listed yet, click top-right `⋮ → Repositories`, add `https://github.com/zigbee2mqtt/hassio-zigbee2mqtt`, then install).
-     - Open `Zigbee2MQTT` → **`Configuration`** tab (switch top-right `⋮ → Edit in YAML`), click **"Copy Zigbee2MQTT YAML"** under card T1 on the flasher page, paste it in, and **replace the example `port:` line containing `XXXXXX` with the real path you copied in Step 2**:
-       ```yaml
-       serial:
-         port: /dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_YOUR_REAL_ID-if00
-         adapter: zboss
-         baudrate: 500000
-         rtscts: false
-       advanced:
-         channel: 20
-         transmit_power: 20
-       ```
-     - Click **Save**, return to the **Info** tab, and click **Start** (enable **Show in sidebar**).
-  4. **Pair a Zigbee device & test**:
-     - Open **`Zigbee2MQTT`** from the HA left sidebar and click **`Permit join (All)`** at the top (starts a 4-minute countdown);
-     - Hold the reset/pairing pinhole or button on your Zigbee thermometer or door sensor for **5 seconds** until its indicator blinks;
-     - Within 5–15 seconds the device pops up on screen! Open HA `Settings → Devices & Services → MQTT` to see live temperature, humidity, battery, or switch controls.
+  1. **Flash & join 5 GHz Wi‑Fi**: Click the green button on card **T1** → enter your home **5 GHz Wi‑Fi** in the popup → unplug and plug C5 into any living-room USB wall charger (yellow LED turns solid ON).
+  2. **1-Click claim in Home Assistant**: Open HA **`Settings` → `Devices & Services`** and click **`Configure`** on the auto-discovered **`XIAO C5 5G Zigbee Gateway`**.
+  3. **Pair your Zigbee devices & test**:
+     - Open the `XIAO C5 5G Zigbee Gateway` device page in HA and turn ON **`Permit Join (60s)`** (yellow LED blinks while the 60-second pairing window is open);
+     - Hold the reset/pairing button on your Zigbee thermometer, door sensor, or smart plug for **5 seconds** until its indicator blinks;
+     - Within 5–15 seconds the gateway interviews the device (standard Zigbee 3.0 switches, temperature, humidity, pressure, illuminance, occupancy, IAS Zone door/leak sensors, battery, plus Aqara/Xiaomi LUMI TLV & wireless button quirks) and **automatically spawns its switches and sensors right under this device in HA**!
+- **Advanced option (Zigbee2MQTT USB stick)**: If you already run Zigbee2MQTT and prefer a dedicated USB dongle, expand card T1's drawer on the Web Flasher to flash the optional **USB Zigbee2MQTT Stick** firmware instead.
 
 ---
 

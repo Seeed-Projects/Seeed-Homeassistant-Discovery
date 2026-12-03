@@ -9,6 +9,7 @@ IDF_CACHE="${D4_IDF_BUILD_PATH:-$HOME/.cache/xiao-c5-idf-builds}"
 IDF_EXPORT="${IDF_EXPORT_SCRIPT:-$HOME/esp/esp-idf/export.sh}"
 
 BUILD_ITEMS=(
+  "firmware/t1-zigbee-5g-gateway:t1-zb5g"
   "firmware/t1-zigbee-usb-coord:t1-zbcoord"
   "firmware/t2-thread-usb-rcp:t2-rcp"
   "firmware/t3-ble-5g-proxy:t3-ble"
@@ -36,6 +37,7 @@ if [[ "${1:-}" == "--build" ]]; then
 fi
 
 ROLES=(
+  "T1_Zigbee_5G_Gateway|$IDF_CACHE/t1-zb5g/firmware.factory.bin|XIAO C5 5G Zigbee 3.0 Direct Gateway|15|seeed_ha_discovery"
   "T1_Zigbee_USB_Coord|$IDF_CACHE/t1-zbcoord/firmware.factory.bin|XIAO C5 USB Zigbee 3.0 Coordinator|0|"
   "T2_Thread_USB_RCP|$IDF_CACHE/t2-rcp/firmware.factory.bin|XIAO C5 USB Thread Spinel RCP|0|"
   "T3_BLE_5G_Proxy|$IDF_CACHE/t3-ble/firmware.factory.bin|XIAO C5 5G BLE Proxy & BTHome Gateway|15|seeed_ha_discovery"

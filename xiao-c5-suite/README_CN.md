@@ -13,7 +13,7 @@
 
 | 你手头有什么设备 / 想解决什么问题 | 该刷几号固件 | 插在哪里供电 | 需要几块 C5 |
 | --- | --- | --- | --- |
-| 家里有 **Zigbee 设备**（包装盒印有 Zigbee 的温湿度计、门磁、人体传感器、开关，如绿米 Aqara / 涂鸦 / 宜家等），想接进 HA | **T1 · USB Zigbee 总接收棒** | 直接插在运行 Home Assistant 的主机 USB 口上 | 1 块 |
+| 家里有 **Zigbee 设备**（包装盒印有 Zigbee 的温湿度计、门磁、人体传感器、开关、灯泡，如绿米 Aqara / 小米 / 涂鸦 / 宜家 / SONOFF），想免装额外插件直接接进 HA | **T1 · 5G 无线 Zigbee 3.0 直连网关** | 插在客厅墙面任意 USB 充电头上 | 1 块 |
 | 家里有 **Thread / Matter 设备**（包装盒印有 Thread 网格标或 Matter 标的灯泡、插座、门锁），且 HA 主机方便插 USB | **T2 · USB Thread 边界接收棒**（首选最稳） | 直接插在 Home Assistant 主机 USB 口上 | 1 块 |
 | 家里有 **蓝牙温湿度计**，或想拿**手机 / 手表 / 防丢器**实现「人走到哪个房间，哪个房间的灯自动亮」 | **T3 · 5G 蓝牙代理与房间定位器** | 插在每个房间的手机 USB 充电头上 | 每个房间 1 块 |
 | 家里有 **Thread 设备**，但 HA 装在虚拟机 / NAS 里或锁在弱电箱铁盒里**不方便插 USB** | **T4 · 5G 无线 Thread 边界路由器** | 插在客厅墙面任意 USB 充电头上 | 1 块 |
@@ -34,8 +34,8 @@
 - 请使用手机原装数据线或确认能传数据的 Type-C 线（桌面小风扇送的纯充电线电脑认不出设备）。
 - 网页在线烧录使用浏览器串口功能，请用电脑版 **Chrome** 或 **Edge** 打开烧录页（Safari 和手机浏览器不支持串口烧录）。
 
-### 3. 在 Home Assistant 装好 `Seeed HA Discovery` 插件（T3 / T4 / T5 / T8 / T9 用）
-如果你要刷 **T3、T4、T5、T8、T9** 这五款走家里 5G Wi‑Fi 的工具，先在 Home Assistant 装一次本插件（已装过直接跳过）：
+### 3. 在 Home Assistant 装好 `Seeed HA Discovery` 插件（T1 / T3 / T4 / T5 / T8 / T9 用）
+如果你要刷 **T1、T3、T4、T5、T8、T9** 这六款走家里 5G Wi‑Fi 的工具，先在 Home Assistant 装一次本插件（已装过直接跳过）：
 - **方法 A（通过 HACS 安装）**：打开 HA → 左侧 `HACS` → 右上角 `⋮` → `自定义存储库（Custom repositories）` → 地址填 `https://github.com/Seeed-Projects/Seeed-Homeassistant-Discovery`，类别选 `集成（Integration）` → 下载安装 **Seeed HA Discovery** → 重启一次 Home Assistant。
 - **方法 B（直接拷文件夹）**：把仓库里的 `Seeed-Homeassistant-Discovery/custom_components/seeed_ha_discovery` 整个文件夹复制到你 HA 配置目录的 `config/custom_components/seeed_ha_discovery` → 重启一次 Home Assistant。
 
@@ -51,8 +51,8 @@
    > 💡 **没看到这个端口？** 先检查是不是纯充电线；如果线没问题，用指甲按住板子上的微型按键 **`BOOT`** 别松手，重新插上 USB 线后再松手，列表里就一定会出现它。
 5. 在接下来的弹窗点 **`Install ...`** → 勾选 **`Erase device`（清空旧数据安装）** → 点 **`Install`**，等待圆圈进度条转完显示 `Installation complete!` 即烧录成功。
 
-### 第 2 步：联网类工具怎么连上家里 5G Wi‑Fi 并加进 HA（仅 T3 / T4 / T5 / T8 / T9 需要）
-> `T1、T2、T6、T7` 不连 Wi‑Fi，刷完直接看下面各自章节即可。
+### 第 2 步：联网类工具怎么连上家里 5G Wi‑Fi 并加进 HA（仅 T1 / T3 / T4 / T5 / T8 / T9 需要）
+> `T2、T6、T7` 不连 Wi‑Fi，刷完直接看下面各自章节即可。
 
 1. **在刷机弹窗直接填 5G Wi‑Fi（最推荐）**：烧录刚显示完成时，点弹窗里的 **`Configure Wi-Fi`** → 选择你家路由器的 **5G Wi‑Fi 名称**（注意这五款工具专门走高速不拥堵的 **5G 频段**，请选择家里 5G 频段的 Wi‑Fi 名称（如带 `_5G` 后缀或已开启 5G 的双频合一网络））→ 输入密码点连接。连接成功后可以直接点 `Visit Device` 查看板子后台页。
    > 💡 **不小心把刷机弹窗关掉了怎么办？** 打开手机或电脑的 Wi‑Fi 列表，连上板子自己发出的免密码热点 **`Seeed-C5-xxx`**，浏览器打开 `http://192.168.4.1`，填你家的 5G Wi‑Fi 名称和密码点保存即可。
@@ -69,33 +69,17 @@
 
 ---
 
-### 【T1】USB Zigbee 3.0 总接收棒 —— 把家里的 Zigbee 传感器/开关接进 HA
+### 【T1】5G 无线 Zigbee 3.0 直连网关 —— 免装额外插件，3 步把 Zigbee 设备接进 HA
 
-- **适合什么情况**：手里有绿米 Aqara、小米 Zigbee 款、涂鸦、宜家、SONOFF 等包装上写着 **Zigbee** 的温湿度计、门窗磁、人体感应器、插座开关，家里还没有 Zigbee 网关。
+- **适合什么情况**：手里有绿米 Aqara、小米、涂鸦、宜家、SONOFF 等包装上印有 **Zigbee** 的温湿度计、门窗磁、人体传感器、智能插座、开关或灯泡，想直接通过 `Seeed HA Discovery` 接入 Home Assistant，**无需安装 Mosquitto 和 Zigbee2MQTT，也无需占用 HA 主机 USB 口**。
 - **一步步怎么操作**：
-  1. **刷机并插到 HA 主机**：在电脑网页刷好 **T1** 固件，拔下来**插到你运行 Home Assistant 那台主机的 USB 口上**（板子黄灯常亮）。
-  2. **去 HA 查出这根棒子的真实 USB 地址**：
-     - 打开 HA 左下角 **`设置` → `系统` → `硬件`** → 点击页面上的 **`全部硬件`（All Hardware）**；
-     - 在顶部搜索框输入 `Espressif`；
-     - 在展开的信息里找到 `/dev/serial/by-id/` 开头的那一整行（长这样：`/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_XX:XX:XX:XX:XX:XX-if00`），**整行复制下来备用**。
-  3. **安装并填写 Zigbee2MQTT 配置（网页卡片上「复制配置」就是贴在这里！）**：
-     - 打开 HA **`设置` → `加载项`（Add-ons）→ `加载项商店`**：先确保装好并启动了官方的 **`Mosquitto broker`**；再安装 **`Zigbee2MQTT`**（若商店搜不到，点商店右上角 `⋮ → 仓库`，粘贴 `https://github.com/zigbee2mqtt/hassio-zigbee2mqtt` 添加后即可搜到）。
-     - 点进 `Zigbee2MQTT` 顶部的 **`配置`（Configuration）** 标签页（切到右上角 `⋮ → 以 YAML 编辑`，或在对应输入框填写），把烧录页 T1 卡片点「复制配置」拿到的内容贴进去，并**把 `port:` 后面带 `XXXXXX` 的示例路径替换成你第 2 步复制的真实地址**：
-       ```yaml
-       serial:
-         port: /dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_替换成你自己的真实尾号-if00
-         adapter: zboss
-         baudrate: 500000
-         rtscts: false
-       advanced:
-         channel: 20
-         transmit_power: 20
-       ```
-     - 点击底部**保存**，回到「信息」页点击**启动**（并打开「显示在侧边栏」）。
-  4. **把你家里的 Zigbee 设备配对进来（测试效果）**：
-     - 点击 HA 左侧栏的 **`Zigbee2MQTT`** 进入管理界面，点击最上方顶栏的 **`允许入网`（Permit join (All)）** 按钮，页面开始 4 分钟倒计时；
-     - 拿起你手头的 Zigbee 温湿度计或门磁，用卡针长按它的配对小孔/按键约 **5 秒**，直到传感器上的小灯连闪几下；
-     - 等 5 ~ 15 秒，网页列表里就会自动蹦出这只传感器！回到 HA「设置 → 设备与服务 → MQTT」里就能看到它的实时温度、湿度和电量了。
+  1. **刷机并连上家里 5G Wi‑Fi**：在烧录页 **T1** 卡片点击绿色主按钮刷入固件 → 在弹窗里选择家里的 **5G Wi‑Fi** 输入密码连接 → 拔下来插到客厅任意手机 USB 充电头上（黄灯常亮）。
+  2. **在 HA 里一键添加网关**：打开 HA **`设置` → `设备与服务`**，点击页面上方自动跳出的 **`XIAO C5 5G Zigbee Gateway`** 完成配置添加。
+  3. **把你家里的 Zigbee 设备配对进来（测试效果）**：
+     - 点进 HA 里的 `XIAO C5 5G Zigbee Gateway` 设备页，打开里面的 **`Permit Join (60s)`（允许入网）** 开关（此时板子黄灯开始闪烁，开放 60 秒入网窗口）；
+     - 拿起你手头的 Zigbee 温湿度计、门磁或智能插座，长按它机身自带的配对/重置键约 **5 秒**直到指示灯闪烁；
+     - 等待 5 ~ 15 秒，网关会自动识别该设备的能力（标准 Zigbee 3.0 开关、温度、湿度、气压、光照、人体移动、门磁/水浸、电量，以及绿米/小米常用私有上报与无线按键），**直接在这个设备页底下自动长出对应的开关和传感器读数**！
+- **进阶可选（已有 Zigbee2MQTT 的重度玩家）**：如果你家里已有大量冷门杂牌设备并习惯使用 Zigbee2MQTT，可展开烧录页 T1 卡片底部的折叠栏，改刷内置的 **USB Zigbee2MQTT 接收棒版** 插到 HA 主机 USB 口使用。
 
 ---
 

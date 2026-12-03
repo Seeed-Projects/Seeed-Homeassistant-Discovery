@@ -30,7 +30,7 @@
 
 #define C5_HTTP_PORT        80
 #define C5_WS_PORT          81
-#define C5_MAX_ENTITIES     32
+#define C5_MAX_ENTITIES     64
 #define C5_MAX_WS_CLIENTS   4
 #define C5_WIFI_BIT_GOT_IP  BIT0
 #define C5_WIFI_BIT_FAILED  BIT1
@@ -260,6 +260,18 @@ static void broadcast_entity_state(int idx)
     }
 }
 
+void c5_ha_broadcast_discovery(void)
+{
+    if (!c5_ha_is_ws_connected()) {
+        return;
+    }
+    char *disc = build_discovery_json();
+    if (disc) {
+        ws_broadcast_text(disc);
+        free(disc);
+    }
+}
+
 int c5_ha_add_sensor(const char *id, const char *name, const char *device_class,
                      const char *unit, int precision, const char *icon)
 {
@@ -279,6 +291,7 @@ int c5_ha_add_sensor(const char *id, const char *name, const char *device_class,
     if (icon) snprintf(e->icon, sizeof(e->icon), "%s", icon);
     e->precision = precision;
     xSemaphoreGive(s_mtx);
+    c5_ha_broadcast_discovery();
     return idx;
 }
 
@@ -297,6 +310,7 @@ int c5_ha_add_text_sensor(const char *id, const char *name, const char *icon)
     snprintf(e->name, sizeof(e->name), "%s", name);
     if (icon) snprintf(e->icon, sizeof(e->icon), "%s", icon);
     xSemaphoreGive(s_mtx);
+    c5_ha_broadcast_discovery();
     return idx;
 }
 
@@ -320,6 +334,7 @@ int c5_ha_add_switch(const char *id, const char *name, const char *icon,
     e->sw_cb = cb;
     e->sw_ctx = ctx;
     xSemaphoreGive(s_mtx);
+    c5_ha_broadcast_discovery();
     return idx;
 }
 

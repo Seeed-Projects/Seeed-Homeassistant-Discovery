@@ -685,13 +685,13 @@
 • Yellow LED: blinking = waiting for setup/pairing · solid ON = connected &amp; working. Hold 'B' for 5 seconds while powered to factory-reset Wi-Fi/mesh settings.
 
 【Which Role Fits My Devices?】
-• Have Zigbee sensors/switches (Aqara, Sonoff, Tuya, IKEA) -> Flash T1 and plug into your HA host USB port. Far rooms dropping offline? Add T6 in the hallway.
+• Have Zigbee sensors/switches/bulbs (Aqara, Xiaomi, Tuya, SONOFF, IKEA) -> Flash T1, plug into a living-room USB charger, and join via Seeed HA Discovery (zero Zigbee2MQTT needed!). Far rooms dropping offline? Add T6 in the hallway.
 • Have Matter-over-Thread bulbs/locks/sensors -> Flash T2 into your HA host USB port (or T4 on a wall charger if your HA box is inside a cabinet/VM). Add T7 in the hallway to extend range.
 • Have BLE thermometers or want room-follow lighting with your phone/watch/tag -> Flash 1x T3 per room on a USB wall charger.
 • Want a zero-pairing wireless scene button -> Flash 1x T5 as receiver + 1x companion button inside T5's drawer below.
 • Want sensorless walking detection -> T8. Want to check Wi-Fi congestion &amp; pick clean Zigbee/Thread channels -> T9.
 
-【For 5 GHz Wi-Fi Roles (T3 / T4 / T5 / T8 / T9)】
+【For 5 GHz Wi-Fi Roles (T1 / T3 / T4 / T5 / T8 / T9)】
 • Install this repo's 'Seeed HA Discovery' custom component in Home Assistant once.
 • Right after flashing, pick your home 5 GHz Wi-Fi in the browser popup (or connect to hotspot 'Seeed-C5-xxx' -> http://192.168.4.1), then click Configure in HA Settings -> Devices &amp; Services." data-zh="【动手前必看 3 件事】
 • 扣紧包装袋自带的黑色贴片小天线（对准板角金色小圆座按到底，咔哒一声即可）。
@@ -699,13 +699,13 @@
 • 看灯识状态：黄灯闪烁 = 等待配网或配对；黄灯常亮 = 正常工作。想推倒重来：通电按住 B 键满 5 秒松手即清空网络重配。
 
 【按你家里的设备对号入座】
-• 家里有 Zigbee 温湿度计/门磁/开关（绿米 Aqara、小米、涂鸦、宜家等） → 刷 T1 插在 HA 主机 USB 口；隔墙太远掉线再拿 1 块刷 T6 插走廊充电头。
+• 家里有 Zigbee 温湿度计/门磁/开关/灯泡（绿米 Aqara、小米、涂鸦、宜家、SONOFF 等） → 刷 T1 插客厅充电头，直接走 Seeed HA Discovery 接入（免装 Zigbee2MQTT！）；隔墙太远掉线再拿 1 块刷 T6 插走廊充电头。
 • 家里有印着 Matter 或 Thread 标志的灯泡/插座/门锁 → 刷 T2 插在 HA 主机 USB 口（若主机锁在弱电箱不好插 USB 则刷 T4 插客厅充电头）；隔墙太远加 1 块 T7 插走廊。
 • 家里有蓝牙温湿度计，或想做「拿手机/手表进哪间屋就亮哪间灯」 → 每个房间充电头插 1 块 T3。
 • 想拿第 2 块 C5 当床头免配对无线小开关 → 第 1 块刷 T5 插充电头，第 2 块点开 T5 卡片下方抽屉一键刷成按钮。
 • 不接任何探头感应屋里有人走动 → 刷 T8。查邻居 Wi-Fi 拥堵、算最干净的 Zigbee/Thread 频道号 → 刷 T9。
 
-【连 Wi-Fi 的 5 款工具（T3 / T4 / T5 / T8 / T9）怎么进 HA】
+【连 Wi-Fi 的 6 款工具（T1 / T3 / T4 / T5 / T8 / T9）怎么进 HA】
 • 先在 HA 装一次本仓的 Seeed HA Discovery 插件（HACS 添加本仓或把 custom_components/seeed_ha_discovery 拷进 HA 的 config/custom_components/ 后重启 HA）。
 • 刷完等待 3 秒会自动弹出配网框，选家里的 5G Wi-Fi 填密码（若关掉了弹窗，手机连免密热点 Seeed-C5-xxx 打开 http://192.168.4.1 填写）；随后去 HA「设置 → 设备与服务」点自动跳出的设备即可添加！">【Before You Start】
 • Snap the included black FPC patch antenna onto the tiny gold connector on your XIAO ESP32-C5.
@@ -715,59 +715,54 @@
 
             <div class="c5-filter-bar">
                 <button class="c5-filter-btn active" onclick="filterC5Suite('all', this)" data-en="All Roles (9)" data-zh="全部角色 (9)">All Roles (9)</button>
-                <button class="c5-filter-btn" onclick="filterC5Suite('usb', this)" data-en="🔌 Host USB Sticks (2)" data-zh="🔌 插主机 USB 接收棒 (2)">🔌 Host USB Sticks (2)</button>
-                <button class="c5-filter-btn" onclick="filterC5Suite('bridge5g', this)" data-en="🚀 5 GHz Wireless Bridges (3)" data-zh="🚀 5G 无线跨协议网桥 (3)">🚀 5 GHz Wireless Bridges (3)</button>
+                <button class="c5-filter-btn" onclick="filterC5Suite('bridge5g', this)" data-en="🚀 5 GHz Wireless Gateways (4)" data-zh="🚀 5G 无线网关与网桥 (4)">🚀 5 GHz Wireless Gateways (4)</button>
+                <button class="c5-filter-btn" onclick="filterC5Suite('usb', this)" data-en="🔌 Host USB Stick (1)" data-zh="🔌 插主机 USB 接收棒 (1)">🔌 Host USB Stick (1)</button>
                 <button class="c5-filter-btn" onclick="filterC5Suite('repeater', this)" data-en="🧱 Wall Signal Repeaters (2)" data-zh="🧱 穿墙信号放大器 (2)">🧱 Wall Signal Repeaters (2)</button>
                 <button class="c5-filter-btn" onclick="filterC5Suite('sensing', this)" data-en="🪄 Wave Sensing &amp; RF Doctor (2)" data-zh="🪄 波纹感知与频谱体检 (2)">🪄 Wave Sensing &amp; RF Doctor (2)</button>
             </div>
 
             <div class="firmware-grid" id="c5-suite-grid">
-                <!-- T1: USB Zigbee 3.0 Coordinator -->
-                <div class="firmware-card" data-c5-group="usb">
-                    <div class="c5-role-badge">T1 · USB Stick</div>
+                <!-- T1: 5G Wireless Zigbee 3.0 Direct Gateway -->
+                <div class="firmware-card" data-c5-group="bridge5g">
+                    <div class="c5-role-badge">T1 · 5G Wi-Fi</div>
                     <div class="card-header">
                         <div class="card-icon">🐝</div>
                         <div>
-                            <div class="card-title" data-en="USB Zigbee 3.0 Coordinator" data-zh="USB Zigbee 3.0 总接收棒">USB Zigbee 3.0 Coordinator</div>
+                            <div class="card-title" data-en="5 GHz Zigbee 3.0 Direct Gateway" data-zh="5G 无线 Zigbee 3.0 直连网关">5 GHz Zigbee 3.0 Direct Gateway</div>
                             <div class="card-chips">
                                 <span class="card-chip seeed">XIAO ESP32-C5</span>
-                                <span class="card-chip">Zigbee2MQTT</span>
+                                <span class="card-chip ble">Seeed HA Direct</span>
                             </div>
                         </div>
                     </div>
-                    <p class="card-description" data-en="Plug into your Home Assistant host USB port to connect up to 200 Zigbee sensors, switches, and plugs via Zigbee2MQTT without buying a separate dongle." data-zh="刷完插在 Home Assistant 主机 USB 口上，直接把家里的绿米、小米、涂鸦、宜家等 Zigbee 温湿度计、门磁、开关接进 HA（最多带 200 个设备）。">
-                        Plug into your Home Assistant host USB port to connect up to 200 Zigbee sensors, switches, and plugs via Zigbee2MQTT without buying a separate dongle.
+                    <p class="card-description" data-en="Plug into any living-room USB charger! Connects Zigbee 3.0 switches, bulbs, thermometers, door/motion sensors (plus Aqara/Xiaomi quirks) directly into Seeed HA Discovery over 5 GHz Wi-Fi — zero Zigbee2MQTT needed." data-zh="插客厅手机充电头就能用！2.4G 收发 Zigbee 3.0 开关、灯泡、温湿度计、门磁与人体传感器（内置绿米/小米解析），走 5G Wi-Fi 直连本仓 Seeed HA Discovery，免装 Zigbee2MQTT 与 Mosquitto。">
+                        Plug into any living-room USB charger! Connects Zigbee 3.0 switches, bulbs, thermometers, door/motion sensors (plus Aqara/Xiaomi quirks) directly into Seeed HA Discovery over 5 GHz Wi-Fi — zero Zigbee2MQTT needed.
                     </p>
                     <div class="card-features">
-                        <span class="feature-tag">+20 dBm</span>
-                        <span class="feature-tag">200 Nodes</span>
-                        <span class="feature-tag" data-en="Plug into HA USB" data-zh="直插 HA 主机">Plug into HA USB</span>
+                        <span class="feature-tag" data-en="Zero Extra Add-ons" data-zh="免装 Z2M">Zero Extra Add-ons</span>
+                        <span class="feature-tag">5G + Zigbee 3.0</span>
+                        <span class="feature-tag" data-en="1-Click Permit Join" data-zh="HA 一键允许入网">1-Click Permit Join</span>
                     </div>
-                    <esp-web-install-button manifest="./firmware/XIAO_ESP32C5_Suite/T1_Zigbee_USB_Coord/manifest.json">
-                        <button slot="activate" data-en="Install Firmware" data-zh="安装固件">Install Firmware</button>
+                    <esp-web-install-button manifest="./firmware/XIAO_ESP32C5_Suite/T1_Zigbee_5G_Gateway/manifest.json">
+                        <button slot="activate" data-en="Install &amp; Configure 5G Wi-Fi" data-zh="安装并配置 5G Wi-Fi">Install &amp; Configure 5G Wi-Fi</button>
                     </esp-web-install-button>
                     <div class="unsupported" data-en="Browser not supported" data-zh="浏览器不支持">Browser not supported</div>
                     <details class="card-drawer">
-                        <summary data-en="📖 Step-by-Step HA Setup &amp; Copyable Config" data-zh="📖 手把手接入步骤 &amp; 复制 Zigbee2MQTT 配置">📖 Step-by-Step HA Setup &amp; Copyable Config</summary>
-                        <div class="drawer-code" data-en="1. Flash here, unplug C5, and plug it into your Home Assistant host USB port (yellow LED turns solid ON).
-2. In HA, open Settings -> System -> Hardware -> All Hardware, search 'Espressif', and copy the '/dev/serial/by-id/usb-Espressif_USB_JTAG_...' path.
-3. Install &amp; start 'Mosquitto broker' + 'Zigbee2MQTT' in HA Add-ons. Open Zigbee2MQTT -> Configuration (Edit in YAML), paste the snippet below, and replace the port line with your real path.
-4. Start Zigbee2MQTT -> click 'Permit join (All)' at the top -> hold your Zigbee sensor's reset button for 5s to pair!" data-zh="1. 点上方刷完后拔下 C5，改插到 Home Assistant 主机的 USB 口（黄灯常亮）。
-2. 打开 HA「设置 → 系统 → 硬件 → 右上角全部硬件」，搜 Espressif，复制那行 /dev/serial/by-id/usb-Espressif_USB_JTAG_... 的真实路径。
-3. 在 HA「设置 → 加载项」安装启动 Mosquitto broker 与 Zigbee2MQTT；点进 Zigbee2MQTT「配置」（右上角选以 YAML 编辑），点下方按钮复制配置贴进去，并把 port: 那行换成你刚复制的真实路径，保存并启动。
-4. 打开 Zigbee2MQTT 页面点顶部「允许入网」，拿家里的 Zigbee 温湿度计/门磁长按配对孔 5 秒，几秒即跳出设备！">1. Flash here, unplug C5, and plug it into your Home Assistant host USB port (yellow LED turns solid ON).
-2. In HA, open Settings -> System -> Hardware -> All Hardware, search 'Espressif', and copy the '/dev/serial/by-id/usb-Espressif_USB_JTAG_...' path.
-3. Install &amp; start 'Mosquitto broker' + 'Zigbee2MQTT' in HA Add-ons. Open Zigbee2MQTT -> Configuration (Edit in YAML), paste the snippet below, and replace the port line with your real path.
-4. Start Zigbee2MQTT -> click 'Permit join (All)' at the top -> hold your Zigbee sensor's reset button for 5s to pair!</div>
-                        <div class="drawer-code" id="z2m-yaml-snippet">serial:
-  port: /dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_XXXXXX-if00
-  adapter: zboss
-  baudrate: 500000
-  rtscts: false
-advanced:
-  channel: 20
-  transmit_power: 20</div>
-                        <button class="mini-action-btn" onclick="copyTextById('z2m-yaml-snippet', this)" data-en="Copy Zigbee2MQTT YAML" data-zh="复制这段配置">Copy Zigbee2MQTT YAML</button>
+                        <summary data-en="📖 3-Step Pairing in HA (+ Optional USB Z2M Mode)" data-zh="📖 3 步把 Zigbee 设备接进 HA（含可选 USB 棒模式）">📖 3-Step Pairing in HA (+ Optional USB Z2M Mode)</summary>
+                        <div class="drawer-code" style="margin-bottom:0.5rem;" data-en="1. Click Install above -> enter your home 5 GHz Wi-Fi in the popup -> plug C5 into any living-room USB charger.
+2. In HA Settings -> Devices &amp; Services, click Configure on the auto-discovered 'XIAO C5 5G Zigbee Gateway'.
+3. Turn ON the 'Permit Join (60s)' switch in HA (yellow LED blinks) -> hold your Zigbee sensor/switch pairing button for 5s -> its switch, temperature, humidity, door contact, or battery entities automatically appear right in HA!
+
+[Advanced Option] Already run Zigbee2MQTT and prefer a USB stick? Flash the USB Coordinator firmware below instead." data-zh="1. 点上方按钮刷入，弹窗选家里 5G Wi-Fi 填密码，拔下插在客厅普通手机充电头上。
+2. 去 HA「设置 → 设备与服务」点自动发现的 XIAO C5 5G Zigbee Gateway 完成添加。
+3. 打开设备页里的「Permit Join (60s)」开关（板子黄灯开始闪烁）→ 长按家里 Zigbee 温湿度计/门磁/开关的配对键 5 秒 → 几秒后开关、温湿度、门磁或电量就会自动长在 HA 里！
+
+【进阶可选】如果你本来就装好了 Zigbee2MQTT 并想用插主机 USB 棒模式，可点下方按钮改刷 USB 接收棒固件：">1. Click Install above -> enter your home 5 GHz Wi-Fi in the popup -> plug C5 into any living-room USB charger.
+2. In HA Settings -> Devices &amp; Services, click Configure on the auto-discovered 'XIAO C5 5G Zigbee Gateway'.
+3. Turn ON the 'Permit Join (60s)' switch in HA -> hold your Zigbee device's pairing button for 5s!</div>
+                        <esp-web-install-button manifest="./firmware/XIAO_ESP32C5_Suite/T1_Zigbee_USB_Coord/manifest.json">
+                            <button slot="activate" class="mini-action-btn" data-en="🔌 Advanced: Flash USB Zigbee2MQTT Stick Instead" data-zh="🔌 进阶可选：改刷 USB 接收棒版（对接 Zigbee2MQTT）">🔌 Advanced: Flash USB Zigbee2MQTT Stick Instead</button>
+                        </esp-web-install-button>
                     </details>
                 </div>
 
