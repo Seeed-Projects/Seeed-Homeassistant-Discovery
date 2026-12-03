@@ -15,7 +15,7 @@
 | --- | --- | --- | --- |
 | **T1** | `firmware/t1-zigbee-usb-coord/` | `T1_Zigbee_USB_Coord` | 直插 HA 主机 USB 口：运行 ZBOSS NCP 协调器（`500,000 baud`，`+20 dBm`，支持 200 子设备），对接 `Zigbee2MQTT` |
 | **T2** | `firmware/t2-thread-usb-rcp/` | `T2_Thread_USB_RCP` | 直插 HA 主机 USB 口：运行 OpenThread Spinel RCP（`460,800 baud`），对接 HA 官方 `OpenThread Border Router` 加载项 |
-| **T3** | `firmware/t3-ble-5g-proxy/` | `T3_BLE_5G_Proxy` | 各房间 USB 充电头：NimBLE `50%` 占空比扫描 `BTHome v2` 蓝牙传感器与近场信标 RSSI，锁定 **5 GHz Wi‑Fi** 直推 `Seeed HA Discovery` |
+| **T3** | `firmware/t3-ble-5g-proxy/` | `T3_BLE_5G_Proxy` | 各房间 USB 充电头：NimBLE `50%` 占空比扫描 `BTHome v2` 蓝牙传感器；在 `http://<ip>/` 登记最多 4 台随身设备（MAC / iBeacon UUID / iPhone IRK），每台输出 `Tracked <label> RSSI` 用于房间判定，锁定 **5 GHz Wi‑Fi** 直推 `Seeed HA Discovery` |
 | **T4** | `firmware/t4-thread-5g-otbr/` | `T4_Thread_5G_OTBR` | 屋内任意 USB 充电头：基于官方 `esp_openthread_border_router` 的单芯片 **5 GHz IPv6** 无线边界路由器，支持网页/USB 注入 TLV 并网 |
 | **T5** | `firmware/t5-espnow-5g-bridge/` | `T5_ESPNOW_5G_Bridge` | 屋内居中 USB 充电头：同频接收超低功耗 `ESP-NOW v2` 无线按钮报文（配套发射端示例 `examples/espnow-5g-button/`），毫秒级推送至 HA |
 | **T6** | `firmware/t6-zigbee-repeater/` | `T6_Zigbee_Repeater` | 走廊 / 承重墙外充电头：纯 `802.15.4` `+20 dBm` 常电 Zigbee 路由节点，在 Z2M/ZHA 点「允许入网」3 秒自动接入 |
@@ -48,6 +48,7 @@ xiao-c5-suite/
 │   └── espnow-5g-button/               # 配合 T5 使用的单键 5G ESP-NOW 无线按钮发射端示例
 ├── home-assistant/
 │   ├── blueprint_room_follow.yaml      # 蓝牙房间定位 + Wi-Fi 波纹防误关「灯随人动」自动化蓝图
+│   ├── room_presence_template.yaml     # 比较各房间 T3「Tracked <label> RSSI」的房间判定模板
 │   └── dashboard_whole_home.yaml       # 全屋多协议节点状态总览仪表盘
 └── tools/
     └── build_and_sync.sh               # 使用 idf.py 一键编译全部 9 款固件并同步至 ../docs/flasher/

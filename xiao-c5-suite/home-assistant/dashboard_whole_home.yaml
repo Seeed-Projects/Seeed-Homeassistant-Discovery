@@ -16,7 +16,7 @@ views:
             icon: mdi:walk
           - type: tile
             entity: sensor.xiaodu_phone_room
-            name: Current Tracked Room (T3 Nearest Beacon)
+            name: Current Tracked Room (T3 Tracked RSSI)
             icon: mdi:map-marker-account
             color: amber
           - type: tile

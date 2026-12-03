@@ -16,7 +16,7 @@ Each XIAO ESP32-C5 board flashes and runs **one dedicated role firmware at a tim
 | --- | --- | --- | --- |
 | **T1** | `firmware/t1-zigbee-usb-coord/` | `T1_Zigbee_USB_Coord` | Host USB Zigbee 3.0 Coordinator (`ZBOSS NCP`, `500,000 baud`, `+20 dBm`, up to 200 nodes) for `Zigbee2MQTT` |
 | **T2** | `firmware/t2-thread-usb-rcp/` | `T2_Thread_USB_RCP` | Host USB OpenThread Spinel RCP (`460,800 baud`) for Home Assistant's official `OpenThread Border Router` add-on |
-| **T3** | `firmware/t3-ble-5g-proxy/` | `T3_BLE_5G_Proxy` | 5 GHz Wi-Fi NimBLE `50%` duty-cycle BTHome v2 & beacon RSSI gateway reporting directly to `Seeed HA Discovery` |
+| **T3** | `firmware/t3-ble-5g-proxy/` | `T3_BLE_5G_Proxy` | 5 GHz Wi-Fi NimBLE `50%` duty-cycle BTHome v2 gateway plus per-device room presence (`Tracked <label> RSSI` for up to 4 devices by MAC, iBeacon UUID or iPhone IRK, configured at `http://<ip>/`) |
 | **T4** | `firmware/t4-thread-5g-otbr/` | `T4_Thread_5G_OTBR` | Single-chip 5 GHz IPv6 Wireless OpenThread Border Router with web/USB runtime TLV dataset join |
 | **T5** | `firmware/t5-espnow-5g-bridge/` | `T5_ESPNOW_5G_Bridge` | 5 GHz ESP-NOW v2 instant receiver pushing sub-15 ms button & sensor updates to `Seeed HA Discovery` |
 | **T6** | `firmware/t6-zigbee-repeater/` | `T6_Zigbee_Repeater` | Pure 802.15.4 `+20 dBm` Zigbee 3.0 mains router for extending coverage through concrete walls |
@@ -49,6 +49,7 @@ xiao-c5-suite/
 │   └── espnow-5g-button/               # Companion battery-friendly 5 GHz ESP-NOW button sender
 ├── home-assistant/
 │   ├── blueprint_room_follow.yaml      # Room-presence + CSI wave-motion lighting blueprint
+│   ├── room_presence_template.yaml     # Room presence from per-room T3 "Tracked <label> RSSI"
 │   └── dashboard_whole_home.yaml       # Multi-protocol whole-home Lovelace dashboard
 └── tools/
     └── build_and_sync.sh               # Compiles all roles with idf.py and syncs binaries to ../docs/flasher/

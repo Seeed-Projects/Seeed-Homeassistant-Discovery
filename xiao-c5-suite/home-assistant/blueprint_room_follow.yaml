@@ -10,9 +10,9 @@ blueprint:
     presence_sensor:
       name: Room Presence Sensor
       description: >
-        Sensor whose state is the tracked person's current room name, e.g. a template
-        sensor that picks the T3 node whose "Nearest Beacon MAC" matches the phone and
-        reports the strongest "Nearest Beacon RSSI".
+        Sensor whose state is the tracked person's current room name, e.g.
+        sensor.xiaodu_phone_room from room_presence_template.yaml (built on each T3
+        node's "Tracked <label> RSSI").
       selector:
         entity:
           domain: sensor

@@ -1,0 +1,48 @@
+# Room presence from XIAO C5 T3 nodes (Home Assistant package).
+#
+# Every T3 node reports "Tracked <label> RSSI" for each device entered on its status page
+# (http://<node-ip>/). Rename each T3 device in HA by room (e.g. "Living C5 BLE") so the
+# entity IDs below match, then add this file under `homeassistant: packages:`.
+#
+# The template picks the room whose node hears the device loudest, keeps the current room
+# unless another node is at least 3 dB stronger, and reports not_home below -88 dBm.
+
+template:
+  - sensor:
+      - name: "Xiaodu Phone Room"
+        unique_id: xiao_c5_xiaodu_phone_room
+        icon: mdi:map-marker-account
+        state: >
+          {% set rooms = {
+            '客厅': 'sensor.living_c5_ble_tracked_xiaodu_phone_rssi',
+            '书房': 'sensor.study_c5_ble_tracked_xiaodu_phone_rssi',
+            '卧室': 'sensor.bedroom_c5_ble_tracked_xiaodu_phone_rssi',
+            '厨房': 'sensor.kitchen_c5_ble_tracked_xiaodu_phone_rssi'
+          } %}
+          {% set floor_dbm = -88 %}
+          {% set hysteresis_db = 3 %}
+          {% set ns = namespace(room='not_home', best=-127) %}
+          {% for room, ent in rooms.items() %}
+            {% set v = states(ent) | float(-127) %}
+            {% if v > ns.best %}
+              {% set ns.best = v %}
+              {% set ns.room = room %}
+            {% endif %}
+          {% endfor %}
+          {% set current = this.state if this is defined and this.state in rooms else none %}
+          {% set current_v = states(rooms[current]) | float(-127) if current else -127 %}
+          {% if ns.best < floor_dbm %}
+            not_home
+          {% elif current and ns.room != current and ns.best - current_v < hysteresis_db %}
+            {{ current }}
+          {% else %}
+            {{ ns.room }}
+          {% endif %}
+        attributes:
+          strongest_rssi: >
+            {{ [
+              states('sensor.living_c5_ble_tracked_xiaodu_phone_rssi') | float(-127),
+              states('sensor.study_c5_ble_tracked_xiaodu_phone_rssi') | float(-127),
+              states('sensor.bedroom_c5_ble_tracked_xiaodu_phone_rssi') | float(-127),
+              states('sensor.kitchen_c5_ble_tracked_xiaodu_phone_rssi') | float(-127)
+            ] | max }}

@@ -8,6 +8,7 @@
 #include "host/ble_hs.h"
 #include "nimble/nimble_port.h"
 #include "nimble/nimble_port_freertos.h"
+#include "tracker.h"
 
 #define TAG "t3_ble_5g"
 #define MAX_TRACKED_BLE 8
@@ -170,6 +171,7 @@ static int gap_event_cb(struct ble_gap_event *event, void *arg)
 
         const uint8_t *ad = event->disc.data;
         const uint8_t ad_len = event->disc.length_data;
+        tracker_on_adv(addr, event->disc.addr.type, rssi, ad, ad_len);
         size_t pos = 0;
         while (pos + 2 <= ad_len) {
             uint8_t flen = ad[pos];
@@ -215,16 +217,26 @@ static void nimble_host_task(void *param)
     nimble_port_freertos_deinit();
 }
 
+static esp_err_t on_http_post(const char *uri, const char *body, char *resp, size_t cap, void *ctx)
+{
+    (void)uri;
+    (void)ctx;
+    return tracker_handle_post(body, resp, cap);
+}
+
 void app_main(void)
 {
     const c5_ha_config_t cfg = {
         .role_slug = "ble",
         .friendly_name = "XIAO C5 5G BLE Proxy",
         .model = "XIAO ESP32-C5",
-        .version = "1.0.0",
+        .version = "1.1.0",
         .sta_5g_only = true,
+        .on_http_post = on_http_post,
+        .extra_html_panel = tracker_html_panel(),
     };
     ESP_ERROR_CHECK(c5_ha_init(&cfg));
+    ESP_ERROR_CHECK(tracker_init());
 
     s_idx_adv_rate     = c5_ha_add_sensor("ble_adv_rate", "BLE Adverts per Second", NULL, "adv/s", 1, "mdi:bluetooth-connect");
     s_idx_nearest_rssi = c5_ha_add_sensor("nearest_ble_rssi", "Nearest Beacon RSSI", "signal_strength", "dBm", 0, "mdi:map-marker-radius");
@@ -238,8 +250,14 @@ void app_main(void)
     uint32_t prev_adv = 0;
     int64_t prev_us = esp_timer_get_time();
 
-    for (;;) {
-        vTaskDelay(pdMS_TO_TICKS(5000));
+    for (uint32_t tick = 1;; ++tick) {
+        vTaskDelay(pdMS_TO_TICKS(1000));
+        if (tick % 2 == 0) {
+            tracker_publish();
+        }
+        if (tick % 5 != 0) {
+            continue;
+        }
         int64_t now_us = esp_timer_get_time();
         uint32_t cur_adv = s_adv_total;
         float dt = (float)(now_us - prev_us) / 1000000.0f;
