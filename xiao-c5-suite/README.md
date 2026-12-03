@@ -1,70 +1,273 @@
-# XIAO ESP32-C5 Smart Home Firmware Suite (9 Dedicated Roles · Pure ESP-IDF)
+# XIAO ESP32-C5 9 Smart Home Tools: Beginner's Flashing & Home Assistant Guide
 
-[中文文档](README_CN.md) | [Web Flasher](https://seeed-projects.github.io/Seeed-Homeassistant-Discovery/flasher/#xiao-c5-suite)
+**English** | [简体中文](README_CN.md)
 
-This directory contains the **pure ESP-IDF v6.1.1** C/C++ firmware projects, shared `Seeed HA Discovery` protocol component, and Home Assistant automation blueprints for the **9 dedicated smart home roles** built for a bare **Seeed Studio XIAO ESP32-C5** (with its included dual-band `FPC Antenna A-01`, zero soldering, zero external sensors).
+This step-by-step guide is written for everyday smart home users who want to take one (or several) **XIAO ESP32-C5** boards and connect their home devices into **Home Assistant**—without touching code, soldering wires, or studying wireless protocols. Everything is done through browser buttons and Home Assistant menus.
 
-Each XIAO ESP32-C5 board flashes and runs **one dedicated role firmware at a time**:
-- **5 GHz Wi-Fi roles (`T3`, `T4`, `T5`, `T8`, `T9`)** speak this repository's native **`Seeed HA Discovery`** protocol (`_seeed_ha._tcp` mDNS + `:80/info` + `:81/ws` WebSocket JSON) and support both browser **Improv Serial** Wi-Fi setup right after Web Flashing and a `Seeed-C5-XXXX` SoftAP web portal fallback (`http://192.168.4.1`).
-- **802.15.4 roles (`T1`, `T2`, `T6`, `T7`)** integrate directly with `Zigbee2MQTT` / `ZHA` and Home Assistant's built-in `OpenThread Border Router` / `Thread` stack.
+> **Core Rule: 1 Board = 1 Dedicated Tool.**  
+> Each XIAO ESP32-C5 flashes and runs **one** of the 9 firmware roles below at a time. Want to repurpose a board later? Just plug it back into your computer and click Install on another card—it overwrites cleanly in one minute.
 
 ---
 
-## Role Matrix
+## 1. Quick Selector: Which Tool Matches Your Devices?
 
-| Role | ESP-IDF Project Path | Flasher Package | Purpose |
+| What Devices You Have / What You Want to Do | Firmware Role to Flash | Where to Plug It In | How Many C5 Boards |
 | --- | --- | --- | --- |
-| **T1** | `firmware/t1-zigbee-usb-coord/` | `T1_Zigbee_USB_Coord` | Host USB Zigbee 3.0 Coordinator (`ZBOSS NCP`, `500,000 baud`, `+20 dBm`, up to 200 nodes) for `Zigbee2MQTT` |
-| **T2** | `firmware/t2-thread-usb-rcp/` | `T2_Thread_USB_RCP` | Host USB OpenThread Spinel RCP (`460,800 baud`) for Home Assistant's official `OpenThread Border Router` add-on |
-| **T3** | `firmware/t3-ble-5g-proxy/` | `T3_BLE_5G_Proxy` | 5 GHz Wi-Fi NimBLE `50%` duty-cycle BTHome v2 gateway plus per-device room presence (`Tracked <label> RSSI` for up to 4 devices by MAC, iBeacon UUID or iPhone IRK, configured at `http://<ip>/`) |
-| **T4** | `firmware/t4-thread-5g-otbr/` | `T4_Thread_5G_OTBR` | Single-chip 5 GHz IPv6 Wireless OpenThread Border Router with web/USB runtime TLV dataset join |
-| **T5** | `firmware/t5-espnow-5g-bridge/` | `T5_ESPNOW_5G_Bridge` | 5 GHz ESP-NOW v2 instant receiver pushing sub-15 ms button & sensor updates to `Seeed HA Discovery` |
-| **T6** | `firmware/t6-zigbee-repeater/` | `T6_Zigbee_Repeater` | Pure 802.15.4 `+20 dBm` Zigbee 3.0 mains router for extending coverage through concrete walls |
-| **T7** | `firmware/t7-thread-repeater/` | `T7_Thread_Repeater` | Pure 802.15.4 `+20 dBm` Full Thread Device (`FTD`) mesh repeater with Web Serial 1-click TLV provisioning |
-| **T8** | `firmware/t8-wifi-csi-motion/` | `T8_WiFi_CSI_Motion` | Sensorless room wave-motion detector powered by ESP-IDF Wi-Fi 6 hardware CSI subcarrier analysis |
-| **T9** | `firmware/t9-rf-spectrum-doctor/` | `T9_RF_Spectrum_Doctor` | Dual-band 2.4 GHz / 5 GHz congestion scanner & non-overlapping Zigbee/Thread channel advisor |
-
-All roles map the onboard yellow status LED (`GPIO27`, active-low) and support a 5-second factory network reset via the onboard `BOOT` button (`GPIO28`).
+| You have **Zigbee devices** (thermometers, contact sensors, motion sensors, switches/plugs with a Zigbee logo—e.g., Aqara, Tuya, IKEA, SONOFF) and want to connect them to HA | **T1 · USB Zigbee 3.0 Coordinator** | Plug directly into a USB port on your Home Assistant host | 1 board |
+| You have **Thread / Matter devices** (bulbs, smart plugs, door sensors, or locks with a Thread or Matter logo) and your HA host has a free USB port | **T2 · USB Thread Border Stick** *(easiest & most reliable)* | Plug directly into a USB port on your Home Assistant host | 1 board |
+| You have **Bluetooth thermometers**, or want **room-follow lighting** using your phone, watch, or Bluetooth tag ("turn on the light in whichever room I walk into") | **T3 · 5G BLE Proxy & Room Node** | Plug into a standard USB wall charger in each room | 1 per room |
+| You have **Thread devices**, and your HA runs inside a VM / NAS or is locked inside a metal cabinet where plugging in a USB stick is inconvenient | **T4 · 5G Wireless Thread Border Router** | Plug into any USB wall charger in your living room | 1 board |
+| You want a **wire-free bedside or desk remote button** (single-click light toggle, double-click all-off, long-press scene—instant response) | **T5 · 5G Wireless Bridge** + **Companion Wireless Button** | T5 in a wall charger; Button in a power bank or bedside charger | 2 boards (1 receiver + 1 button) |
+| Far bedrooms or balconies sit behind thick walls and your **Zigbee door/temp sensors keep dropping offline** | **T6 · Zigbee 3.0 Wall Signal Repeater** | Plug into a hallway USB wall charger halfway between | 1–2 as needed |
+| Far-room **Thread / Matter bulbs or locks have weak signal or slow response** | **T7 · Thread Mesh Signal Repeater** | Write credential over computer USB once, then plug into a hallway charger | 1–2 as needed |
+| You have **zero sensors** on hand and want a bare C5 board to detect whether someone is walking in a room | **T8 · Sensorless Wi‑Fi Wave Motion** | Plug into a corner USB wall charger in that room | 1 per room |
+| Devices occasionally lag and you want to see **how crowded nearby Wi‑Fi is and which Zigbee & Thread channels are cleanest** | **T9 · Dual-Band RF Spectrum Doctor** | Plug into any USB wall charger in your living room | 1 board |
 
 ---
 
-## Directory Layout
+## 2. Three Quick Prep Steps Before You Start (One-Time Only)
+
+### 1. Snap On the Included Black Patch Antenna (Essential!)
+Take the black flexible patch antenna out of your XIAO ESP32-C5 box, align its tiny round gold ring over the round gold connector on the board, and press straight down until you feel a gentle **click**. Without the antenna attached, wireless range is under half a meter; with it snapped on, it covers rooms through walls.
+
+### 2. Use a Data-Capable USB Type-C Cable + Desktop Chrome or Edge
+- Use a phone data cable or any USB-C cable confirmed to carry data (charge-only cables bundled with desk fans cannot transfer firmware).
+- Browser flashing uses Web Serial—open the flasher page in desktop **Chrome** or **Edge** (Safari and mobile browsers do not support serial flashing).
+
+### 3. Install the `Seeed HA Discovery` Integration Once (Used by T3 / T4 / T5 / T8 / T9)
+If you plan to use any of the five 5 GHz Wi‑Fi tools (**T3, T4, T5, T8, T9**), install this integration once in Home Assistant (skip if already installed):
+- **Option A (via HACS)**: In Home Assistant, open `HACS` → top-right `⋮` → `Custom repositories` → enter `https://github.com/Seeed-Projects/Seeed-Homeassistant-Discovery` and choose `Integration` → install **Seeed HA Discovery** → restart Home Assistant.
+- **Option B (Manual folder copy)**: Copy the `Seeed-Homeassistant-Discovery/custom_components/seeed_ha_discovery` folder into your Home Assistant `config/custom_components/seeed_ha_discovery` directory → restart Home Assistant.
+
+---
+
+## 3. Universal Flashing & Wi‑Fi Setup (Same First Step for Every Tool)
+
+### Step 1: 1-Click Browser Flash (~1 Minute)
+1. Plug the XIAO ESP32-C5 into your computer's USB port.
+2. Open the Web Flasher in desktop Chrome or Edge (local preview: `http://localhost:8090/flasher/#xiao-c5-suite`, or the hosted GitHub Pages URL).
+3. Find your target card (`T1` – `T9`) and click the green **"Install Firmware"** or **"Install & Configure 5G Wi‑Fi"** button.
+4. In the browser popup, select the serial port containing **`USB JTAG/serial debug unit`** and click **Connect**.
+   > 💡 **Don't see that port?** First try another USB-C data cable. If it still doesn't show up, hold down the tiny **`BOOT`** button (`B`) on the board while plugging in the USB cable, then release `BOOT`—the port will appear right away.
+5. Click **`Install ...`** → check **`Erase device`** → click **`Install`**, and wait about a minute until `Installation complete!` appears.
+
+### Step 2: Connect 5 GHz Wi‑Fi & Add to Home Assistant (Only for T3 / T4 / T5 / T8 / T9)
+> `T1, T2, T6, T7` do not use Wi‑Fi—skip straight to their chapters in Section 4 after flashing.
+
+1. **Enter your 5 GHz Wi‑Fi right in the post-flash popup (Recommended)**: When flashing finishes, click **`Configure Wi-Fi`** → choose your home **5 GHz Wi‑Fi network** (these five tools connect exclusively on the fast, uncongested **5 GHz band**, such as your `_5G` SSID or a dual-band SSID with 5 GHz enabled) → enter your password and click **Connect**. Once connected, you can click `Visit Device` to inspect its built-in status page.
+   > 💡 **Closed the popup by accident?** On your phone or computer Wi‑Fi list, connect to the open hotspot **`Seeed-C5-xxx`** (no password), open `http://192.168.4.1` in a browser, enter your 5 GHz Wi‑Fi SSID and password, and click Save.
+2. **1-Click Add in Home Assistant**: Open Home Assistant → **`Settings` → `Devices & Services`**. At the top under **`Discovered`**, a blue **`Seeed HA Discovery`** card appears automatically → click **`Configure` → `Submit`**, assign its room, and you're done!
+
+### Understanding the Single Yellow Light & Tiny Button (All Tools)
+- **Yellow LED blinking slowly**: Waiting for Wi‑Fi setup, or searching to join a Zigbee / Thread network.
+- **Yellow LED solid ON**: Connected and working normally.
+- **Factory reset network settings**: While powered on, hold the tiny **`BOOT`** button (`B`) for **5 full seconds** and release—the board clears its saved wireless configuration and restarts fresh.
+
+---
+
+## 4. Step-by-Step Setup & Testing for Each of the 9 Tools
+
+---
+
+### [T1] USB Zigbee 3.0 Coordinator — Connect Your Zigbee Sensors & Switches to HA
+
+- **When to use it**: You have Aqara, Xiaomi Zigbee, Tuya, IKEA, or SONOFF thermometers, door sensors, motion sensors, or switches/plugs marked **Zigbee**, and your Home Assistant doesn't have a Zigbee dongle yet.
+- **Step-by-step instructions**:
+  1. **Flash & move to your HA host**: Flash **T1** in the browser, unplug the C5 from your computer, and **plug it into a USB port on your Home Assistant machine** (yellow LED turns solid ON).
+  2. **Find the stick's real USB path in Home Assistant**:
+     - Open HA **`Settings` → `System` → `Hardware`** → click **`All Hardware`**;
+     - Type `Espressif` in the search box;
+     - Find the line starting with `/dev/serial/by-id/` (it looks like `/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_XX:XX:XX:XX:XX:XX-if00`) and **copy the entire line**.
+  3. **Install & configure Zigbee2MQTT (where the card's copied YAML goes!)**:
+     - Open HA **`Settings` → `Add-ons` → `Add-on Store`**: make sure the official **`Mosquitto broker`** add-on is installed and started; then install **`Zigbee2MQTT`** (if not listed yet, click top-right `⋮ → Repositories`, add `https://github.com/zigbee2mqtt/hassio-zigbee2mqtt`, then install).
+     - Open `Zigbee2MQTT` → **`Configuration`** tab (switch top-right `⋮ → Edit in YAML`), click **"Copy Zigbee2MQTT YAML"** under card T1 on the flasher page, paste it in, and **replace the example `port:` line containing `XXXXXX` with the real path you copied in Step 2**:
+       ```yaml
+       serial:
+         port: /dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_YOUR_REAL_ID-if00
+         adapter: zboss
+         baudrate: 500000
+         rtscts: false
+       advanced:
+         channel: 20
+         transmit_power: 20
+       ```
+     - Click **Save**, return to the **Info** tab, and click **Start** (enable **Show in sidebar**).
+  4. **Pair a Zigbee device & test**:
+     - Open **`Zigbee2MQTT`** from the HA left sidebar and click **`Permit join (All)`** at the top (starts a 4-minute countdown);
+     - Hold the reset/pairing pinhole or button on your Zigbee thermometer or door sensor for **5 seconds** until its indicator blinks;
+     - Within 5–15 seconds the device pops up on screen! Open HA `Settings → Devices & Services → MQTT` to see live temperature, humidity, battery, or switch controls.
+
+---
+
+### [T2] USB Thread Border Stick — Connect Your Thread / Matter Devices to HA
+
+- **When to use it**: You have smart bulbs, plugs, door sensors, or locks carrying a **Thread** or **Matter** (Matter-over-Thread) badge, and your HA machine has an open USB port.
+- **Step-by-step instructions**:
+  1. **Flash & plug into your HA host**: Flash **T2** in the browser, unplug it, and **plug it into a USB port on your Home Assistant machine** (yellow LED turns solid ON).
+  2. **Bind HA's official add-ons**:
+     - Open HA **`Settings` → `Add-ons` → `Add-on Store`**, install and start **`Matter Server`**, and install **`OpenThread Border Router`**;
+     - Open `OpenThread Border Router` → **`Configuration`** tab:
+       - **`device`**: select the dropdown entry containing `Espressif_USB_JTAG_serial_debug_unit`;
+       - **`baudrate`**: choose `460800`;
+       - **`flow_control` (Hardware flow control)**: turn **OFF**;
+       - **`channel`**: choose `25` (cleanly separated from T1 Zigbee on channel `20`);
+     - Click **Save**, go back to **Info**, and click **Start**.
+  3. **Sync your home Thread credential to your phone**:
+     - Wait 30 seconds, then open HA **`Settings` → `Devices & Services` → `Thread` → `Configure`** and make sure the new OpenThread network is listed under **Preferred network** (click *Make preferred* if needed);
+     - Open the **Home Assistant Companion App** on your phone → `Settings` → `Companion App` → `Troubleshooting` → tap **`Sync Thread credentials`**.
+  4. **Scan QR code to add your Thread device (Test)**:
+     - Power on your Matter-over-Thread bulb or plug;
+     - In the **Home Assistant phone app**, go to `Settings` → `Devices & Services` → bottom-right **`Add Integration` → `Add Matter device`**;
+     - Scan the **Matter QR code** on the device or manual—within ~30 seconds it joins and you can toggle it right from HA!
+
+---
+
+### [T3] 5G BLE Proxy & Room Node — Read BLE Sensors + Room-Follow Lighting
+
+- **When to use it**:
+  1. Pull room Bluetooth thermometers / door sensors (BTHome broadcast format) into HA over uncongested 5 GHz Wi‑Fi;
+  2. Plug one into each room (living room, study, bedroom) so HA automatically knows **which room you're in** from your phone, watch, or Bluetooth tag—turning lights on as you enter and off after you leave.
+- **Step-by-step instructions**:
+  1. **Flash, join 5 GHz Wi‑Fi & claim in HA**: Follow Section 3 to flash **T3**, enter your **5 GHz Wi‑Fi** in the popup, click `Configure` in HA `Settings → Devices & Services`, name it after its room (e.g., `Study C5 BLE`), and plug it into a USB charger in that room.
+  2. **Use Case 1 — Zero-pairing Bluetooth thermometers (Test)**:
+     - Place any unencrypted BTHome v2 Bluetooth sensor (such as a Xiaomi thermometer running open BTHome firmware or a Shelly BLU sensor) in the room;
+     - **No pairing button needed**—wait 5–10 seconds and open this T3 device in HA to see temperature, humidity, battery, and signal entities created automatically!
+  3. **Use Case 2 — Register your phone or tag for room presence**:
+     - In HA, open this T3 device and click **`Visit`** under Device Info (opens its built-in web page `http://<board-IP>/`);
+     - Scroll down to **`Tracked Devices (Room Presence)`**:
+       - **Left box (label)**: enter a short name like `xiaodu_phone` (⚠️ **Important: use the exact same label on every room's T3**);
+       - **Right box (device identifier)**—pick one of three options:
+         - **Fixed-MAC Bluetooth tag / band (simplest)**: hold the tag right next to the C5 for 5 seconds, refresh the board page, and copy the `AA:BB:CC:DD:EE:FF` address shown in `Nearest Beacon MAC` into the right box;
+         - **Android phone**: in the Home Assistant phone app → `Settings` → `Companion App` → `Manage Sensors` → enable **`BLE Transmitter`** under Bluetooth Sensors, and copy its `UUID` (`xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`) into the right box;
+         - **iPhone / Apple Watch**: paste the device's 32-character hex Identity Resolving Key (`IRK`);
+     - Click **`Save Tracked Devices`**—the board restarts automatically.
+     - **Verify room tracking**: back on the HA device page, a new **`Tracked xiaodu_phone RSSI`** sensor appears (closer = higher number, e.g. `-50 dBm`; away for >15s = `-100 dBm`). Walk between two rooms with T3 nodes and watch the two numbers trade places!
+     - **Turn on automatic room lighting**: add `home-assistant/room_presence_template.yaml` to your HA config to create the current-room sensor, and copy `blueprint_room_follow.yaml` into `config/blueprints/automation/seeed/` to select your room and light in HA `Automations → Blueprints`.
+
+---
+
+### [T4] 5G Wireless Thread Border Router — Wall-Plug Thread Gateway (No Host USB Needed)
+
+- **When to use it**: You want to connect Thread devices, while your Home Assistant runs in a VM / NAS or sits locked inside a metal enclosure where plugging in T2 is impractical—plug a **T4** C5 into a living-room USB charger instead.
+- **Step-by-step instructions**:
+  1. **Flash, join 5 GHz Wi‑Fi & claim in HA**: Make sure IPv6 is enabled on your home router; flash **T4**, join **5 GHz Wi‑Fi** in the popup, add it in HA `Settings → Devices & Services`, and plug it into a living-room USB charger.
+  2. **Pick one of two modes**:
+     - **No existing Thread network at home**: as soon as it connects to 5 GHz Wi‑Fi, it automatically forms a fresh Thread network on Channel 25—once `Thread Role` shows `leader` in HA, it's ready.
+     - **Join an existing HA Thread network (what the input box on the board's web page is for!)**:
+       1. Open HA **`Settings` → `Devices & Services` → `Thread` → `Configure`** → click the **`ⓘ`** icon on your Preferred Network card → copy the long `0e080000...` hex string (`Active dataset TLV`);
+       2. Click **`Visit`** on the T4 device in HA, paste that string into **`Join Existing HA Thread Network (TLV)`**, and submit;
+       3. Within seconds `Thread Role` changes to `router` or `leader` and `Thread Network Name` matches your home mesh!
+
+---
+
+### [T5] 5G Instant Wireless Bridge + Companion Button — Wire-Free Smart Scene Button
+
+- **When to use it**: Need a bedside all-lights-off button or an under-desk toggle switch without wiring? Use **2 C5 boards**: Board #1 runs **T5** on a wall charger as the receiver; Board #2 runs the **Companion Wireless Button** firmware on a power bank or charger—zero Wi‑Fi password or pairing on the button, millisecond response in HA!
+- **Step-by-step setup & test**:
+  1. **Flash Board #1 (Bridge Receiver)**: Click the main green button on card **T5** → join your **5 GHz Wi‑Fi** → add `XIAO C5 5G ESP-NOW Bridge` in HA `Settings → Devices & Services` and leave it powered on.
+  2. **Flash Board #2 (Wireless Button)**:
+     - Plug your 2nd C5 into the computer;
+     - Expand the drawer at the bottom of card **T5** (**`🔘 Flash Companion Button (Board #2) & Test in HA`**) and click **`🔘 Flash Wireless Button Firmware (Board #2)`**;
+     - **No Wi‑Fi setup needed!** Leave it plugged into USB or a power bank.
+  3. **Press the button & watch HA update live (Test)**:
+     - Open Board #1's device page in HA and watch **`Last Button Action`** while pressing the tiny **`BOOT`** button (`B`) on Board #2:
+       - **Single click** → jumps to **`single_press`**;
+       - **Double click** → jumps to **`double_press`**;
+       - **Hold ~1 second** → jumps to **`long_press`**;
+       - After 1 second it automatically resets to `idle` so repeated clicks always fire cleanly (a single blink on Board #2 means delivered; 3 quick blinks mean Board #1 isn't powered on nearby).
+  4. **Bind a light in HA**:
+     - Open HA **`Settings` → `Automations & Scenes` → `Create Automation` → `Create new automation`**;
+     - **When (Trigger)**: `Entity` → `State` → pick `Last Button Action` → **To**: type `single_press`;
+     - **Then do (Action)**: `Light` → `Toggle` → choose your room light → **Save**! You can bind `double_press` and `long_press` to two more scenes the same way.
+
+---
+
+### [T6] Zigbee 3.0 Wall Signal Repeater — Fix Offline Far-Room Zigbee Sensors in 3 Seconds
+
+- **When to use it**: You already have **T1** (or another Zigbee gateway) running, and sensors behind two concrete walls keep dropping offline—plug a **T6** C5 into a hallway outlet halfway between to relay their signal.
+- **Step-by-step instructions (no Wi‑Fi needed)**:
+  1. Flash **T6** in the browser, unplug it, and plug it into a hallway USB wall charger—the **yellow LED blinks slowly** (searching for a Zigbee network).
+  2. In HA, open **`Zigbee2MQTT`** and click **`Permit join (All)`** at the top (or in `ZHA`, open `Settings → Devices & Services → Zigbee Home Automation → Add Device`).
+  3. **Wait 3 seconds**: the yellow LED turns **solid ON** and **`XIAO-C5-ZB-Repeater`** pops up in HA!
+  4. **Verify**: toggle its switch in HA—the yellow LED on the hallway board turns on and off so you always know which outlet it's in, and weak far-room sensors will start routing through it automatically.
+
+---
+
+### [T7] Thread Mesh Signal Repeater — 1-Click USB Credential Write to Eliminate Dead Zones
+
+- **When to use it**: You already have a Thread network (**T2**, **T4**, Apple TV, or HomePod mini) and want a high-power hallway repeater so far-room Matter-over-Thread bulbs or locks stay rock solid.
+- **Step-by-step instructions (where card T7's paste box is used!)**:
+  1. **Keep USB plugged in right after flashing**: Click **"Step 1 · Install Firmware"** on card **T7**, close the finish dialog, and **leave the C5 plugged into your computer's USB port** (yellow LED blinks slowly).
+  2. **Copy your home Thread credential from HA**:
+     - Open HA **`Settings` → `Devices & Services` → `Thread` → `Configure`**;
+     - Click the **`ⓘ`** icon at the top-right of your **Preferred network** card;
+     - Copy the entire `0e080000...` hex string shown under **`Active dataset TLV`**.
+  3. **Write it in 1 click on the flasher page**:
+     - Expand **`🔑 Step 2 · 1-Click Write HA Thread Credential (USB)`** at the bottom of card **T7**;
+     - Paste the hex string into the box, click **`Write TLV to C5 via USB`**, and select the `USB JTAG/serial debug unit` port.
+  4. **Verify**: once green **`✅ Saved!`** appears, wait 3–5 seconds—the **yellow LED turns from blinking to solid ON**, confirming it joined your Thread mesh! Unplug it and move it to any hallway USB wall charger.
+
+---
+
+### [T8] Sensorless Wi‑Fi Wave Motion — Detect Room Walking with a Bare Board
+
+- **When to use it**: Detect people walking into a room without wiring PIR or radar sensors—when someone walks through the room and disturbs the Wi‑Fi radio waves between your router and this C5, HA knows right away.
+- **Step-by-step setup & test**:
+  1. **Flash, join 5 GHz Wi‑Fi & claim in HA**: Flash **T8**, connect to **5 GHz Wi‑Fi**, and add `XIAO C5 Wi-Fi Wave Motion` in HA `Settings → Devices & Services`.
+  2. **Place across the room & give it 10 quiet seconds**:
+     - Plug it into a corner USB charger at least 2 meters from your router so normal walking paths cross between the router and this C5;
+     - **Step out of the room (or stay completely still) for the first 10 seconds after power-up** while it learns the quiet room baseline (`Room Wave Status` changes from `calibrating` to `clear`).
+  3. **Walk in & test**:
+     - Watch the device page on your phone as you walk a couple of steps into the room:
+       - **`Wi-Fi Motion`** flips from `0` to **`1`**;
+       - **`Room Wave Status`** changes from `clear` to **`moving`**;
+       - **`Movement Score`** (`0`–`100%`) jumps up;
+     - Step out of the room for a few seconds and it returns to `0` (`clear`).
+  4. **Re-calibrate after moving furniture**: while the room is empty, toggle **`Recalibrate Baseline`** ON in HA (it automatically flips back OFF after a 6-second baseline scan).
+     > 💡 *Note*: Wi‑Fi wave sensing detects **walking and body movement**; pair it with a **T3** room node (`home-assistant/blueprint_room_follow.yaml`) so lights turn on even if you walk in without your phone, and stay on while you sit still reading.
+
+---
+
+### [T9] Dual-Band RF Spectrum Doctor — Audit Wi‑Fi Congestion & Get Cleanest Channels
+
+- **When to use it**: Wondering how crowded your neighborhood Wi‑Fi is and which exact channels to set on **T1 (Zigbee)** and **T2 (Thread)** so they never clash with Wi‑Fi? Plug in **T9** for an automatic checkup.
+- **Step-by-step setup & reading results**:
+  1. **Flash, join 5 GHz Wi‑Fi & claim in HA**: Flash **T9**, connect to **5 GHz Wi‑Fi**, add `XIAO C5 RF Spectrum Doctor` in HA `Settings → Devices & Services`, and plug it into a living-room charger.
+  2. **Read the plain-English report after 10 seconds**:
+     - **`2.4 GHz Congestion` / `5 GHz Congestion`**: how crowded each band is in % (lower = cleaner);
+     - **`Nearby APs 2.4G` / `5G`**: how many neighboring router signals were heard;
+     - **`Recommended Zigbee Channel`**: cleanest Zigbee channel for your home—copy this number into T1's `channel:`;
+     - **`Recommended Thread Channel`**: cleanest non-overlapping Thread channel—set this on T2;
+     - **`Channel Separation Advice`**: one-line summary of your channel plan.
+  3. It rescans automatically every 60 seconds; toggle **`Rescan Spectrum Now`** anytime for an immediate refresh.
+
+---
+
+## 5. 30-Second Troubleshooting Cheat Sheet
+
+| Symptom | Quick Fix |
+| --- | --- |
+| No `USB JTAG/serial debug unit` port appears when clicking Install | 1. Switch to a data-capable phone USB-C cable; 2. Hold down the tiny `BOOT` button (`B`) while plugging in USB, then release and retry. |
+| Can't find my home Wi‑Fi in `Configure Wi-Fi` | T3 / T4 / T5 / T8 / T9 connect exclusively to **5 GHz Wi‑Fi**. Pick your `_5G` SSID (or enable 5 GHz on your router), or connect to hotspot `Seeed-C5-xxx` → `http://192.168.4.1` to type it manually. |
+| Yellow LED is solid ON (Wi‑Fi connected), yet HA doesn't show `Discovered` | 1. Confirm `Seeed HA Discovery` is installed in HA and HA was restarted; 2. If router AP isolation blocks mDNS, go to `Devices & Services → Add Integration → Seeed HA Discovery` and enter the board's IP manually. |
+| Want to change Wi‑Fi password or move a repeater to another network | While powered on, hold the tiny `BOOT` button (`B`) for **5 full seconds** and release—yellow LED blinks again, ready for fresh setup. |
+| Finished testing T8 on this board—can I turn it into T3? | Yes! Plug it back into your computer, click Install on card T3, check `Erase device`, and it becomes a T3 node in 1 minute. |
+
+---
+
+## Appendix: Repository Layout & Rebuilding from Source (Optional for Developers)
+
+All pre-compiled `.factory.bin` images are already bundled in `../docs/flasher/firmware/XIAO_ESP32C5_Suite/`. To modify source code and rebuild locally with **`ESP-IDF v6.1.1`**:
 
 ```text
 xiao-c5-suite/
-├── components/
-│   ├── c5_ha_idf/                      # Pure ESP-IDF 5 GHz Wi-Fi + Improv/SoftAP + Seeed HA Discovery server
-│   └── rf_survey/                      # Pure C 2.4 GHz / 5 GHz & 802.15.4 channel overlap analyzer
-├── firmware/
-│   ├── t1-zigbee-usb-coord/            # ESP-IDF ZBOSS NCP USB Coordinator
-│   ├── t2-thread-usb-rcp/              # ESP-IDF OpenThread Spinel USB RCP
-│   ├── t3-ble-5g-proxy/                # ESP-IDF NimBLE 5 GHz BTHome & Beacon Gateway
-│   ├── t4-thread-5g-otbr/              # ESP-IDF 5 GHz Single-Chip Thread Border Router
-│   ├── t5-espnow-5g-bridge/            # ESP-IDF 5 GHz ESP-NOW v2 Instant Bridge
-│   ├── t6-zigbee-repeater/             # ESP-IDF +20 dBm Zigbee 3.0 Router
-│   ├── t7-thread-repeater/             # ESP-IDF +20 dBm OpenThread FTD Repeater
-│   ├── t8-wifi-csi-motion/             # ESP-IDF Wi-Fi 6 CSI Wave Motion Detector
-│   └── t9-rf-spectrum-doctor/          # ESP-IDF Dual-Band RF Spectrum Doctor
-├── examples/
-│   └── espnow-5g-button/               # Companion battery-friendly 5 GHz ESP-NOW button sender
-├── home-assistant/
-│   ├── blueprint_room_follow.yaml      # Room-presence + CSI wave-motion lighting blueprint
-│   ├── room_presence_template.yaml     # Room presence from per-room T3 "Tracked <label> RSSI"
-│   └── dashboard_whole_home.yaml       # Multi-protocol whole-home Lovelace dashboard
-└── tools/
-    └── build_and_sync.sh               # Compiles all roles with idf.py and syncs binaries to ../docs/flasher/
+├── components/           # Shared 5 GHz Improv + Seeed HA Discovery server, ESP-NOW protocol & RF survey
+├── firmware/             # T1 .. T9 standalone pure ESP-IDF role projects
+├── examples/             # Companion 5 GHz ESP-NOW wireless button project (for T5)
+├── home-assistant/       # Room presence template, room-follow blueprint & dashboard YAML
+└── tools/build_and_sync.sh
 ```
 
----
-
-## Building From Source & Syncing to Web Flasher
-
-Requires **`ESP-IDF v6.1.1`**:
-
 ```bash
-# Compile all 9 roles with idf.py and sync merged 0x0 images to docs/flasher/
 ./xiao-c5-suite/tools/build_and_sync.sh --build
-
-# Sync pre-built binaries and regenerate manifests without recompiling
-./xiao-c5-suite/tools/build_and_sync.sh
 ```

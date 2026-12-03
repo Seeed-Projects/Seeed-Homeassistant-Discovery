@@ -674,8 +674,44 @@
             <div class="section-header">
                 <div class="section-icon">🏠</div>
                 <h2 class="section-title" data-en="XIAO ESP32-C5 Smart Home Suite (9 Dedicated Roles)" data-zh="XIAO ESP32-C5 智能家居专机固件库（9 款角色按需选刷）">XIAO ESP32-C5 Smart Home Suite (9 Dedicated Roles)</h2>
-                <div class="section-hint"><strong>🎯</strong> <span data-en="Pure ESP-IDF v6.1 · Seeed HA Discovery + Z2M + Thread · 1 Board = 1 Role" data-zh="纯 ESP-IDF v6.1 构建 · 直连本仓 Seeed HA Discovery 集成 · 1 块 C5 运行 1 款固件">Pure ESP-IDF v6.1 · Seeed HA Discovery + Z2M + Thread · 1 Board = 1 Role</span> · <a href="https://github.com/Seeed-Projects/Seeed-Homeassistant-Discovery/tree/main/xiao-c5-suite" target="_blank" style="color: var(--accent-green); text-decoration: underline;" data-en="Source &amp; Guides" data-zh="源码与指南">Source &amp; Guides</a></div>
+                <div class="section-hint"><strong>🎯</strong> <span data-en="Pure ESP-IDF v6.1 · Seeed HA Discovery + Z2M + Thread · 1 Board = 1 Role" data-zh="纯 ESP-IDF v6.1 构建 · 直连本仓 Seeed HA Discovery 集成 · 1 块 C5 同一时间运行 1 款固件">Pure ESP-IDF v6.1 · Seeed HA Discovery + Z2M + Thread · 1 Board = 1 Role</span> · <a id="c5-guide-link" href="https://github.com/Seeed-Projects/Seeed-Homeassistant-Discovery/blob/main/xiao-c5-suite/README.md" target="_blank" style="color: var(--accent-green); font-weight: 600; text-decoration: underline;" data-en="📘 Full User Guide (GitHub)" data-zh="📘 完整使用指南 (GitHub)">📘 Full User Guide (GitHub)</a></div>
             </div>
+
+            <details class="card-drawer" style="margin: 0 0 1.2rem 0; padding: 0.85rem 1rem; border: 1px solid var(--border-color); border-radius: 12px; background: var(--bg-secondary);">
+                <summary data-en="📖 Beginner Quick Start: Which Firmware Should I Pick &amp; 3-Minute Setup" data-zh="📖 第一次用点这里：我手里的设备该刷哪款？+ 刷前 3 分钟准备">📖 Beginner Quick Start: Which Firmware Should I Pick &amp; 3-Minute Setup</summary>
+                <div class="drawer-code" data-en="【Before You Start】
+• Snap the included black FPC patch antenna onto the tiny gold connector on your XIAO ESP32-C5.
+• 1 board runs 1 dedicated tool at a time. Re-flash anytime over USB-C in Chrome or Edge (if no port shows up, hold 'B', tap 'R', then release 'B').
+• Yellow LED: blinking = waiting for setup/pairing · solid ON = connected &amp; working. Hold 'B' for 5 seconds while powered to factory-reset Wi-Fi/mesh settings.
+
+【Which Role Fits My Devices?】
+• Have Zigbee sensors/switches (Aqara, Sonoff, Tuya, IKEA) -> Flash T1 and plug into your HA host USB port. Far rooms dropping offline? Add T6 in the hallway.
+• Have Matter-over-Thread bulbs/locks/sensors -> Flash T2 into your HA host USB port (or T4 on a wall charger if your HA box is inside a cabinet/VM). Add T7 in the hallway to extend range.
+• Have BLE thermometers or want room-follow lighting with your phone/watch/tag -> Flash 1x T3 per room on a USB wall charger.
+• Want a zero-pairing wireless scene button -> Flash 1x T5 as receiver + 1x companion button inside T5's drawer below.
+• Want sensorless walking detection -> T8. Want to check Wi-Fi congestion &amp; pick clean Zigbee/Thread channels -> T9.
+
+【For 5 GHz Wi-Fi Roles (T3 / T4 / T5 / T8 / T9)】
+• Install this repo's 'Seeed HA Discovery' custom component in Home Assistant once.
+• Right after flashing, pick your home 5 GHz Wi-Fi in the browser popup (or connect to hotspot 'Seeed-C5-xxx' -> http://192.168.4.1), then click Configure in HA Settings -> Devices &amp; Services." data-zh="【动手前必看 3 件事】
+• 扣紧包装袋自带的黑色贴片小天线（对准板角金色小圆座按到底，咔哒一声即可）。
+• 1 块 C5 同一时间只刷 1 款固件干 1 件事；用能传数据的 Type-C 线插电脑 Chrome/Edge 即可刷写（若弹窗看不到串口：按住板上 B 键不放 → 按一下 R 键 → 松开 B 键）。
+• 看灯识状态：黄灯闪烁 = 等待配网或配对；黄灯常亮 = 正常工作。想推倒重来：通电按住 B 键满 5 秒松手即清空网络重配。
+
+【按你家里的设备对号入座】
+• 家里有 Zigbee 温湿度计/门磁/开关（绿米 Aqara、小米、涂鸦、宜家等） → 刷 T1 插在 HA 主机 USB 口；隔墙太远掉线再拿 1 块刷 T6 插走廊充电头。
+• 家里有印着 Matter 或 Thread 标志的灯泡/插座/门锁 → 刷 T2 插在 HA 主机 USB 口（若主机锁在弱电箱不好插 USB 则刷 T4 插客厅充电头）；隔墙太远加 1 块 T7 插走廊。
+• 家里有蓝牙温湿度计，或想做「拿手机/手表进哪间屋就亮哪间灯」 → 每个房间充电头插 1 块 T3。
+• 想拿第 2 块 C5 当床头免配对无线小开关 → 第 1 块刷 T5 插充电头，第 2 块点开 T5 卡片下方抽屉一键刷成按钮。
+• 不接任何探头感应屋里有人走动 → 刷 T8。查邻居 Wi-Fi 拥堵、算最干净的 Zigbee/Thread 频道号 → 刷 T9。
+
+【连 Wi-Fi 的 5 款工具（T3 / T4 / T5 / T8 / T9）怎么进 HA】
+• 先在 HA 装一次本仓的 Seeed HA Discovery 插件（HACS 添加本仓或把 custom_components/seeed_ha_discovery 拷进 HA 的 config/custom_components/ 后重启 HA）。
+• 刷完等待 3 秒会自动弹出配网框，选家里的 5G Wi-Fi 填密码（若关掉了弹窗，手机连免密热点 Seeed-C5-xxx 打开 http://192.168.4.1 填写）；随后去 HA「设置 → 设备与服务」点自动跳出的设备即可添加！">【Before You Start】
+• Snap the included black FPC patch antenna onto the tiny gold connector on your XIAO ESP32-C5.
+• 1 board runs 1 dedicated tool at a time. Re-flash anytime over USB-C in Chrome or Edge (if no port shows up, hold 'B', tap 'R', then release 'B').
+• Yellow LED: blinking = waiting for setup/pairing · solid ON = connected &amp; working. Hold 'B' for 5 seconds while powered to factory-reset Wi-Fi/mesh settings.</div>
+            </details>
 
             <div class="c5-filter-bar">
                 <button class="c5-filter-btn active" onclick="filterC5Suite('all', this)" data-en="All Roles (9)" data-zh="全部角色 (9)">All Roles (9)</button>
@@ -699,8 +735,8 @@
                             </div>
                         </div>
                     </div>
-                    <p class="card-description" data-en="Plug directly into your Home Assistant host USB port. Runs ZBOSS NCP (+20 dBm, up to 200 nodes, NVRAM backup) with zero external wiring." data-zh="直接插在 Home Assistant 主机 USB 口上。运行 ZBOSS NCP 协调器（+20 dBm 发射功率、支持 200 子设备与断电恢复），省去单独购买专用协调器。">
-                        Plug directly into your Home Assistant host USB port. Runs ZBOSS NCP (+20 dBm, up to 200 nodes, NVRAM backup) with zero external wiring.
+                    <p class="card-description" data-en="Plug into your Home Assistant host USB port to connect up to 200 Zigbee sensors, switches, and plugs via Zigbee2MQTT without buying a separate dongle." data-zh="刷完插在 Home Assistant 主机 USB 口上，直接把家里的绿米、小米、涂鸦、宜家等 Zigbee 温湿度计、门磁、开关接进 HA（最多带 200 个设备）。">
+                        Plug into your Home Assistant host USB port to connect up to 200 Zigbee sensors, switches, and plugs via Zigbee2MQTT without buying a separate dongle.
                     </p>
                     <div class="card-features">
                         <span class="feature-tag">+20 dBm</span>
@@ -712,7 +748,17 @@
                     </esp-web-install-button>
                     <div class="unsupported" data-en="Browser not supported" data-zh="浏览器不支持">Browser not supported</div>
                     <details class="card-drawer">
-                        <summary data-en="📋 Post-flash Zigbee2MQTT YAML Config" data-zh="📋 刷后一键复制 Zigbee2MQTT 配置">📋 Post-flash Zigbee2MQTT YAML Config</summary>
+                        <summary data-en="📖 Step-by-Step HA Setup &amp; Copyable Config" data-zh="📖 手把手接入步骤 &amp; 复制 Zigbee2MQTT 配置">📖 Step-by-Step HA Setup &amp; Copyable Config</summary>
+                        <div class="drawer-code" data-en="1. Flash here, unplug C5, and plug it into your Home Assistant host USB port (yellow LED turns solid ON).
+2. In HA, open Settings -> System -> Hardware -> All Hardware, search 'Espressif', and copy the '/dev/serial/by-id/usb-Espressif_USB_JTAG_...' path.
+3. Install &amp; start 'Mosquitto broker' + 'Zigbee2MQTT' in HA Add-ons. Open Zigbee2MQTT -> Configuration (Edit in YAML), paste the snippet below, and replace the port line with your real path.
+4. Start Zigbee2MQTT -> click 'Permit join (All)' at the top -> hold your Zigbee sensor's reset button for 5s to pair!" data-zh="1. 点上方刷完后拔下 C5，改插到 Home Assistant 主机的 USB 口（黄灯常亮）。
+2. 打开 HA「设置 → 系统 → 硬件 → 右上角全部硬件」，搜 Espressif，复制那行 /dev/serial/by-id/usb-Espressif_USB_JTAG_... 的真实路径。
+3. 在 HA「设置 → 加载项」安装启动 Mosquitto broker 与 Zigbee2MQTT；点进 Zigbee2MQTT「配置」（右上角选以 YAML 编辑），点下方按钮复制配置贴进去，并把 port: 那行换成你刚复制的真实路径，保存并启动。
+4. 打开 Zigbee2MQTT 页面点顶部「允许入网」，拿家里的 Zigbee 温湿度计/门磁长按配对孔 5 秒，几秒即跳出设备！">1. Flash here, unplug C5, and plug it into your Home Assistant host USB port (yellow LED turns solid ON).
+2. In HA, open Settings -> System -> Hardware -> All Hardware, search 'Espressif', and copy the '/dev/serial/by-id/usb-Espressif_USB_JTAG_...' path.
+3. Install &amp; start 'Mosquitto broker' + 'Zigbee2MQTT' in HA Add-ons. Open Zigbee2MQTT -> Configuration (Edit in YAML), paste the snippet below, and replace the port line with your real path.
+4. Start Zigbee2MQTT -> click 'Permit join (All)' at the top -> hold your Zigbee sensor's reset button for 5s to pair!</div>
                         <div class="drawer-code" id="z2m-yaml-snippet">serial:
   port: /dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_XXXXXX-if00
   adapter: zboss
@@ -721,7 +767,7 @@
 advanced:
   channel: 20
   transmit_power: 20</div>
-                        <button class="mini-action-btn" onclick="copyTextById('z2m-yaml-snippet', this)" data-en="Copy YAML" data-zh="复制配置">Copy YAML</button>
+                        <button class="mini-action-btn" onclick="copyTextById('z2m-yaml-snippet', this)" data-en="Copy Zigbee2MQTT YAML" data-zh="复制这段配置">Copy Zigbee2MQTT YAML</button>
                     </details>
                 </div>
 
@@ -738,8 +784,8 @@ advanced:
                             </div>
                         </div>
                     </div>
-                    <p class="card-description" data-en="Plug into your HA host USB port as an OpenThread Spinel Radio Co-Processor. Pair Matter-over-Thread bulbs, plugs, and locks natively." data-zh="直插 HA 主机 USB 口作为官方 OpenThread 无线协处理器。配合 HA 内置插件稳定接入全屋 Matter over Thread 灯具、插座与门锁。">
-                        Plug into your HA host USB port as an OpenThread Spinel Radio Co-Processor. Pair Matter-over-Thread bulbs, plugs, and locks natively.
+                    <p class="card-description" data-en="Plug into your HA host USB port to pair Matter-over-Thread bulbs, plugs, sensors, and locks directly using HA's official Thread &amp; Matter add-ons." data-zh="刷完插在 HA 主机 USB 口上（可与 T1 同时插），配合 HA 官方插件直接扫码添加家里印有 Matter / Thread 标志的灯泡、插座与门锁。">
+                        Plug into your HA host USB port to pair Matter-over-Thread bulbs, plugs, sensors, and locks directly using HA's official Thread &amp; Matter add-ons.
                     </p>
                     <div class="card-features">
                         <span class="feature-tag">Matter over Thread</span>
@@ -751,17 +797,17 @@ advanced:
                     </esp-web-install-button>
                     <div class="unsupported" data-en="Browser not supported" data-zh="浏览器不支持">Browser not supported</div>
                     <details class="card-drawer">
-                        <summary data-en="📋 HA OpenThread Add-on Setup" data-zh="📋 HA 官方插件绑定步骤">📋 HA OpenThread Add-on Setup</summary>
-                        <div class="drawer-code" data-en="1. Install 'OpenThread Border Router' Add-on in HA
-2. Select /dev/serial/by-id/usb-Espressif_USB_JTAG_...
-3. Baudrate: 460800 · Hardware flow control: OFF
-4. Recommended channel: CH 25 (clean separation from Zigbee CH 20)" data-zh="1. 在 HA 加载项商店安装「OpenThread Border Router」
-2. 串口选择 /dev/serial/by-id/usb-Espressif_USB_JTAG_...
-3. 波特率选 460800，关闭硬件流控
-4. 推荐信道选 CH 25（与 Zigbee CH 20 完美错频）">1. Install 'OpenThread Border Router' Add-on in HA
-2. Select /dev/serial/by-id/usb-Espressif_USB_JTAG_...
-3. Baudrate: 460800 · Hardware flow control: OFF
-4. Recommended channel: CH 25 (clean separation from Zigbee CH 20)</div>
+                        <summary data-en="📖 Step-by-Step HA Setup &amp; Pairing Matter Devices" data-zh="📖 手把手绑定步骤 &amp; 手机扫码添加设备">📖 Step-by-Step HA Setup &amp; Pairing Matter Devices</summary>
+                        <div class="drawer-code" data-en="1. Flash here, then plug C5 into your HA host USB port. Check Settings -> System -> Hardware -> All Hardware to see its '/dev/serial/by-id/usb-Espressif_USB_JTAG_...' port.
+2. In HA Add-on Store, install &amp; start 'Matter Server' and 'OpenThread Border Router'.
+3. In OpenThread Border Router -> Configuration: pick that USB port, set Baudrate = 460800, turn Hardware flow control OFF, Channel = 25, then Save &amp; Start.
+4. In HA Settings -> Devices &amp; Services -> Thread -> Configure, set it as Preferred Network. In HA Companion App on your phone: Settings -> Companion App -> Troubleshooting -> Sync Thread Credentials, then tap 'Add Matter Device' and scan your bulb/sensor QR code!" data-zh="1. 刷完拔下插到 HA 主机 USB 口，在「设置 → 系统 → 硬件 → 全部硬件」确认它的 /dev/serial/by-id/usb-Espressif_USB_JTAG_... 串口名。
+2. 在 HA「设置 → 加载项 → 加载项商店」安装 Matter Server（点启动）和 OpenThread Border Router。
+3. 点进 OpenThread Border Router「配置」：Device 选刚才的串口，Baudrate 选 460800，关闭硬件流控（Hardware flow control），频道建议选 25，点保存并启动。
+4. 去「设置 → 设备与服务 → Thread → 配置」点设为首选网络；打开手机 HA App「设置 → 伴侣应用 → 故障排除 → 同步 Thread 凭据」，然后点「添加集成 → 添加 Matter 设备」扫设备上的二维码即可！">1. Flash here, then plug C5 into your HA host USB port. Check Settings -> System -> Hardware -> All Hardware to see its '/dev/serial/by-id/usb-Espressif_USB_JTAG_...' port.
+2. In HA Add-on Store, install &amp; start 'Matter Server' and 'OpenThread Border Router'.
+3. In OpenThread Border Router -> Configuration: pick that USB port, set Baudrate = 460800, turn Hardware flow control OFF, Channel = 25, then Save &amp; Start.
+4. In HA Settings -> Devices &amp; Services -> Thread -> Configure, set it as Preferred Network. In HA Companion App on your phone: Settings -> Companion App -> Troubleshooting -> Sync Thread Credentials, then tap 'Add Matter Device' and scan your bulb/sensor QR code!</div>
                     </details>
                 </div>
 
@@ -790,6 +836,24 @@ advanced:
                         <button slot="activate" data-en="Install &amp; Configure 5G Wi-Fi" data-zh="安装并配置 5G Wi-Fi">Install &amp; Configure 5G Wi-Fi</button>
                     </esp-web-install-button>
                     <div class="unsupported" data-en="Browser not supported" data-zh="浏览器不支持">Browser not supported</div>
+                    <details class="card-drawer">
+                        <summary data-en="📖 How to Pair BLE Sensors &amp; Bind Your Phone" data-zh="📖 怎么收蓝牙温湿度计 &amp; 绑定你的手机测房间定位">📖 How to Pair BLE Sensors &amp; Bind Your Phone</summary>
+                        <div class="drawer-code" data-en="1. Click Install above -> enter your 5 GHz Wi-Fi in the popup -> plug C5 into a room USB charger. In HA Settings -> Devices &amp; Services, click Configure on the discovered 'XIAO C5 5G BLE Proxy'.
+2. BTHome BLE sensors: zero setup! Nearby unencrypted BTHome thermometers automatically appear under this device in HA.
+3. Track your phone/tag per room: open http://<C5-IP>/ in a browser -> under 'Tracked Devices', enter a label (e.g. 'xiaodu_phone', keep identical on every room's T3) and your device ID:
+   • Android HA App: Companion App -> Manage Sensors -> BLE Transmitter -> enable &amp; copy its UUID
+   • BLE Tag: hold it 2 cm from C5, copy 'Nearest Beacon MAC' shown on the page
+   • iPhone / Watch: paste its 32-hex IRK
+4. Click Save. Walk between rooms and watch 'Tracked xiaodu_phone RSSI' rise &amp; fall in HA!" data-zh="1. 点上方按钮刷入，在弹窗选家里 5G Wi-Fi 填密码，插到房间墙上充电头；去 HA「设置 → 设备与服务」点自动发现的设备完成添加。
+2. 接蓝牙温湿度计：零设置！房间里有 BTHome 蓝牙温湿度计广播时，HA 设备页会自动长出温度、湿度与电量读数。
+3. 绑手机测「人在哪个房间」：浏览器打开 http://<这块C5的IP>/，在 Tracked Devices 左框填英文名（如 xiaodu_phone，各房 T3 填同一个名字），右框三选一：
+   • 安卓手机：手机 HA App → 伴侣应用 → 管理传感器 → 打开「蓝牙发射器」复制里面的 UUID
+   • 蓝牙防丢器：贴近 C5 两厘米，抄下页面上方显示的 Nearest Beacon MAC
+   • iPhone / Apple Watch：填入 32 位蓝牙身份钥匙 IRK
+4. 点保存重启后，拿着手机走近/走远，就能在 HA 看到 Tracked RSSI 信号强弱实时变化！">1. Click Install above -> enter your 5 GHz Wi-Fi in the popup -> plug C5 into a room USB charger. In HA Settings -> Devices &amp; Services, click Configure on the discovered 'XIAO C5 5G BLE Proxy'.
+2. BTHome BLE sensors: zero setup! Nearby unencrypted BTHome thermometers automatically appear under this device in HA.
+3. Track your phone/tag per room: open http://&lt;C5-IP&gt;/ in a browser -> under 'Tracked Devices', enter a label (e.g. 'xiaodu_phone', keep identical on every room's T3) and your device ID.</div>
+                    </details>
                 </div>
 
                 <!-- T4: 5G Wireless Thread Border Router -->
@@ -805,7 +869,7 @@ advanced:
                             </div>
                         </div>
                     </div>
-                    <p class="card-description" data-en="Single-chip OpenThread Border Router using 5 GHz IPv6 Wi-Fi backhaul. Ideal when your HA server is tucked inside a metal cabinet or VM." data-zh="单芯片无线 Thread 边界路由器，通过 5G Wi-Fi IPv6 回传，无需占用 HA 主机 USB 口，插在客厅任意充电头上即可桥接 Thread 设备。">
+                    <p class="card-description" data-en="Single-chip OpenThread Border Router using 5 GHz IPv6 Wi-Fi backhaul. Ideal when your HA server is tucked inside a metal cabinet or VM." data-zh="单芯片无线 Thread 边界路由器，通过 5G Wi-Fi 回传，无需占用 HA 主机 USB 口，插在客厅任意充电头上即可桥接 Thread 设备。">
                         Single-chip OpenThread Border Router using 5 GHz IPv6 Wi-Fi backhaul. Ideal when your HA server is tucked inside a metal cabinet or VM.
                     </p>
                     <div class="card-features">
@@ -817,6 +881,16 @@ advanced:
                         <button slot="activate" data-en="Install &amp; Configure 5G Wi-Fi" data-zh="安装并配置 5G Wi-Fi">Install &amp; Configure 5G Wi-Fi</button>
                     </esp-web-install-button>
                     <div class="unsupported" data-en="Browser not supported" data-zh="浏览器不支持">Browser not supported</div>
+                    <details class="card-drawer">
+                        <summary data-en="📖 When to Choose T4 &amp; How to Merge into HA Thread" data-zh="📖 什么时候选它 &amp; 怎么并入家里现有 Thread 网络">📖 When to Choose T4 &amp; How to Merge into HA Thread</summary>
+                        <div class="drawer-code" data-en="1. Tip: If your HA host has a free USB port in the open, T2 is the easiest choice. Pick T4 when your HA host is locked inside a metal cabinet or VM.
+2. Flash above -> connect to 5 GHz Wi-Fi in the popup -> plug into a living-room USB charger -> add the discovered device in HA Settings -> Devices &amp; Services.
+3. Merging into an existing HA Thread network: in HA Settings -> Devices &amp; Services -> Thread -> Configure -> click 'ⓘ' on your Preferred Network and copy 'Active dataset TLV'. Open http://<T4-IP>/ in a browser, paste the TLV into 'Join Existing HA Thread Network', and submit!" data-zh="1. 选型提示：若 HA 主机方便插 USB，优先选 T2；当主机锁在金属弱电箱里信号出不来或虚拟机不便直通 USB 时，选 T4 插在客厅充电头上。
+2. 点上方按钮刷入并连家里 5G Wi-Fi，去 HA「设置 → 设备与服务」把自动发现的设备添加进来。
+3. 若家里已有 Thread 网络想合并成一张网：在 HA「设置 → 设备与服务 → Thread → 配置 → 点首选网络右上角 ⓘ」复制 Active dataset TLV 那串字符；浏览器打开 http://<这块T4的IP>/，粘贴进页面输入框点提交即可并网！">1. Tip: If your HA host has a free USB port in the open, T2 is the easiest choice. Pick T4 when your HA host is locked inside a metal cabinet or VM.
+2. Flash above -> connect to 5 GHz Wi-Fi in the popup -> plug into a living-room USB charger -> add the discovered device in HA Settings -> Devices &amp; Services.
+3. Merging into an existing HA Thread network: copy 'Active dataset TLV' from HA Thread settings, open http://&lt;T4-IP&gt;/, paste &amp; submit!</div>
+                    </details>
                 </div>
 
                 <!-- T5: 5G ESP-NOW Instant Bridge -->
@@ -832,18 +906,31 @@ advanced:
                             </div>
                         </div>
                     </div>
-                    <p class="card-description" data-en="Receives zero-pairing battery ESP-NOW v2 buttons and sensors on your 5 GHz channel and fires instant Home Assistant events (&lt;15 ms)." data-zh="在同频 5G 信道接收超省电免配对无线按钮与自制小传感器报文，毫秒级触发 Home Assistant 自动化事件。">
-                        Receives zero-pairing battery ESP-NOW v2 buttons and sensors on your 5 GHz channel and fires instant Home Assistant events (&lt;15 ms).
+                    <p class="card-description" data-en="Receives zero-pairing wireless C5 buttons on your 5 GHz channel and triggers Home Assistant automations in milliseconds." data-zh="配合第 2 块刷成「无线小开关」的 C5 使用：免填密码、免配对自动对频，按一下瞬间触发 Home Assistant 开关灯或全屋场景。">
+                        Receives zero-pairing wireless C5 buttons on your 5 GHz channel and triggers Home Assistant automations in milliseconds.
                     </p>
                     <div class="card-features">
                         <span class="feature-tag">ESP-NOW v2</span>
                         <span class="feature-tag">&lt;15 ms Trigger</span>
-                        <span class="feature-tag" data-en="Zero MAC Pairing" data-zh="免登记 MAC">Zero MAC Pairing</span>
+                        <span class="feature-tag" data-en="Auto Channel Sync" data-zh="自动搜频配对">Auto Channel Sync</span>
                     </div>
                     <esp-web-install-button manifest="./firmware/XIAO_ESP32C5_Suite/T5_ESPNOW_5G_Bridge/manifest.json">
-                        <button slot="activate" data-en="Install &amp; Configure 5G Wi-Fi" data-zh="安装并配置 5G Wi-Fi">Install &amp; Configure 5G Wi-Fi</button>
+                        <button slot="activate" data-en="Install Bridge (Board #1)" data-zh="安装接收桥固件（第 1 块 C5）">Install Bridge (Board #1)</button>
                     </esp-web-install-button>
                     <div class="unsupported" data-en="Browser not supported" data-zh="浏览器不支持">Browser not supported</div>
+                    <details class="card-drawer">
+                        <summary data-en="🔘 Flash Companion Button (Board #2) &amp; Test in HA" data-zh="🔘 点开给第 2 块 C5 刷「无线按钮」&amp; 控灯教程">🔘 Flash Companion Button (Board #2) &amp; Test in HA</summary>
+                        <div class="drawer-code" style="margin-bottom:0.5rem;" data-en="1. Board #1: Click the main button above, join 5 GHz Wi-Fi, and add 'XIAO C5 5G ESP-NOW Bridge' in HA Settings -> Devices &amp; Services.
+2. Board #2 (Wireless Button): Plug a 2nd C5 into your computer and click the button below (no Wi-Fi setup needed — first press auto-finds your T5's 5 GHz channel!).
+3. Test: Single-click, double-click, or hold the 'B' button on Board #2 -> watch 'Last Button Action' in HA jump to single_press / double_press / long_press. Create an HA automation triggered when 'Last Button Action' changes to 'single_press' to toggle any light!" data-zh="1. 第 1 块 C5（当接收器）：点上方主按钮刷好并连家里 5G Wi-Fi，去 HA「设置 → 设备与服务」把自动发现的接收桥添加进来。
+2. 第 2 块 C5（当随手按无线开关）：换第 2 块 C5 插电脑，点下面这个按钮刷入（不用配 Wi-Fi！第一次按会自动找到第 1 块的频道）。
+3. 怎么测试与控灯：单击 / 双击 / 长按第 2 块板上的 B 键，HA 里 T5 的 Last Button Action 会立刻变成 single_press / double_press / long_press；去 HA 创建自动化「当 Last Button Action 变为 single_press 时切换房间灯」即可！">1. Board #1: Click the main button above, join 5 GHz Wi-Fi, and add 'XIAO C5 5G ESP-NOW Bridge' in HA.
+2. Board #2 (Wireless Button): Plug a 2nd C5 into your computer and click the button below.
+3. Single/double/long-press 'B' on Board #2 to trigger single_press / double_press / long_press in HA!</div>
+                        <esp-web-install-button manifest="./firmware/XIAO_ESP32C5_Suite/ESPNOW_5G_Button/manifest.json">
+                            <button slot="activate" class="mini-action-btn" data-en="🔘 Flash Wireless Button Firmware (Board #2)" data-zh="🔘 给第 2 块 C5 刷入配套无线按钮固件">🔘 Flash Wireless Button Firmware (Board #2)</button>
+                        </esp-web-install-button>
+                    </details>
                 </div>
 
                 <!-- T6: Zigbee 3.0 Wall Repeater -->
@@ -859,7 +946,7 @@ advanced:
                             </div>
                         </div>
                     </div>
-                    <p class="card-description" data-en="Pure 802.15.4 +20 dBm mains router. Plug into any hallway USB charger and click 'Permit Join' in Z2M/ZHA to extend coverage past concrete walls." data-zh="纯 802.15.4（+20 dBm）常电中继节点。插在走廊充电头上，在 Z2M 或 ZHA 点一下「允许入网」3 秒自动接入，专治远端门磁掉线。">
+                    <p class="card-description" data-en="Pure 802.15.4 +20 dBm mains router. Plug into any hallway USB charger and click 'Permit Join' in Z2M/ZHA to extend coverage past concrete walls." data-zh="家里远端房间的 Zigbee 门磁/温湿度计隔墙老掉线？刷完插在中间走廊充电头上，在 HA 点一下「允许入网」3 秒接入，自动帮远端小设备接力传话。">
                         Pure 802.15.4 +20 dBm mains router. Plug into any hallway USB charger and click 'Permit Join' in Z2M/ZHA to extend coverage past concrete walls.
                     </p>
                     <div class="card-features">
@@ -872,14 +959,16 @@ advanced:
                     </esp-web-install-button>
                     <div class="unsupported" data-en="Browser not supported" data-zh="浏览器不支持">Browser not supported</div>
                     <details class="card-drawer">
-                        <summary data-en="🔗 3-Second Pairing &amp; Reset Guide" data-zh="🔗 3 秒配对入网与重置说明">🔗 3-Second Pairing &amp; Reset Guide</summary>
-                        <div class="drawer-code" data-en="1. After flashing, yellow LED blinks at 2 Hz (searching)
-2. Click 'Permit Join' in Zigbee2MQTT or ZHA -> joins in 3s (LED solid ON)
-3. Hold BOOT button for 5s anytime to reset and re-pair" data-zh="1. 刷入后黄灯慢闪，代表正在寻找 Zigbee 网络
-2. 在 Zigbee2MQTT 或 ZHA 点击「允许入网」，3 秒即自动连上（黄灯常亮）
-3. 如需换网，按住板上 BOOT 键满 5 秒即可清空重配">1. After flashing, yellow LED blinks at 2 Hz (searching)
-2. Click 'Permit Join' in Zigbee2MQTT or ZHA -> joins in 3s (LED solid ON)
-3. Hold BOOT button for 5s anytime to reset and re-pair</div>
+                        <summary data-en="🔗 3-Second Pairing &amp; Verification Steps" data-zh="🔗 3 秒配对入网 &amp; 验证方法">🔗 3-Second Pairing &amp; Verification Steps</summary>
+                        <div class="drawer-code" data-en="1. Prerequisite: You already have a Zigbee coordinator running in HA (such as T1 above, Z2M, or ZHA).
+2. Flash here (no Wi-Fi needed!), unplug, and plug into a USB wall charger halfway between your gateway and the far room. Yellow LED blinks slowly (searching).
+3. In HA, open Zigbee2MQTT and click 'Permit join (All)' (or 'Add Device' in ZHA). Within 3 seconds the LED turns solid ON and 'XIAO-C5-ZB-Repeater' appears!
+4. Toggle its light switch in HA to blink/identify which hallway outlet it's in; hold 'B' for 5s anytime to re-pair." data-zh="1. 前提：家里已经有正在运行的 Zigbee 网关（例如已插好 T1，或已有 Z2M / ZHA 网关）。
+2. 点上方刷完（无需填 Wi-Fi！），拔下插到网关与远端房间中间走廊的充电头上，此时黄灯慢闪代表正在找网。
+3. 打开 HA 的 Zigbee2MQTT 点顶部「允许入网」（用 ZHA 则点添加设备），3 秒内板子黄灯变常亮，列表跳出 XIAO-C5-ZB-Repeater 即配对成功！
+4. 在 HA 点它的开关可亮灭板上黄灯确认插座位置；想换网按住 B 键 5 秒即可重置。">1. Prerequisite: You already have a Zigbee coordinator running in HA (such as T1 above, Z2M, or ZHA).
+2. Flash here (no Wi-Fi needed!), unplug, and plug into a USB wall charger halfway between your gateway and the far room. Yellow LED blinks slowly (searching).
+3. In HA, open Zigbee2MQTT and click 'Permit join (All)' (or 'Add Device' in ZHA). Within 3 seconds the LED turns solid ON and 'XIAO-C5-ZB-Repeater' appears!</div>
                     </details>
                 </div>
 
@@ -896,21 +985,27 @@ advanced:
                             </div>
                         </div>
                     </div>
-                    <p class="card-description" data-en="Dedicated +20 dBm Full Thread Device (FTD) mesh extender with Thread SRP auto-discovery in Home Assistant. Provision TLV right over USB below." data-zh="专职 +20 dBm 常电 Thread 路由放大器，入网后在 HA 自动发现并显示角色与信号状态，专门消除远端房间 Matter over Thread 死角。">
-                        Dedicated +20 dBm Full Thread Device (FTD) mesh extender with Thread SRP auto-discovery in Home Assistant. Provision TLV right over USB below.
+                    <p class="card-description" data-en="Dedicated +20 dBm Thread mesh extender. Flash over USB, paste your HA Thread credential below in 1 click, then plug into any hallway charger." data-zh="远端房间的 Matter / Thread 灯泡或门锁隔墙断连？刷完在下方一键写入你家 Thread 通行证，再插到走廊充电头上即可专职穿墙接力。">
+                        Dedicated +20 dBm Thread mesh extender. Flash over USB, paste your HA Thread credential below in 1 click, then plug into any hallway charger.
                     </p>
                     <div class="card-features">
                         <span class="feature-tag">+20 dBm FTD</span>
                         <span class="feature-tag" data-en="USB 1-Click TLV" data-zh="网页一键写凭据">USB 1-Click TLV</span>
-                        <span class="feature-tag">SRP Auto-Discovery</span>
+                        <span class="feature-tag" data-en="No Wi-Fi Needed" data-zh="无需配 Wi-Fi">No Wi-Fi Needed</span>
                     </div>
                     <esp-web-install-button manifest="./firmware/XIAO_ESP32C5_Suite/T7_Thread_Repeater/manifest.json">
-                        <button slot="activate" data-en="Install Firmware" data-zh="安装固件">Install Firmware</button>
+                        <button slot="activate" data-en="Step 1 · Install Firmware" data-zh="第 1 步 · 安装固件（刷完先别拔线）">Step 1 · Install Firmware</button>
                     </esp-web-install-button>
                     <div class="unsupported" data-en="Browser not supported" data-zh="浏览器不支持">Browser not supported</div>
                     <details class="card-drawer">
-                        <summary data-en="🔑 1-Click Join HA Thread Network (USB)" data-zh="🔑 刷后一键写入家庭 Thread 网络凭据">🔑 1-Click Join HA Thread Network (USB)</summary>
-                        <div style="margin-top:0.4rem;" data-en="Copy Active Dataset TLV from HA (Settings -> Thread -> Preferred Network -> ⓘ) and click Write:" data-zh="在 HA「设置 → 设备与服务 → Thread → 首选网络点 ⓘ」复制 TLV 字符串粘贴到下方：">Copy Active Dataset TLV from HA (Settings -> Thread -> Preferred Network -> ⓘ) and click Write:</div>
+                        <summary data-en="🔑 Step 2 · 1-Click Write HA Thread Credential (USB)" data-zh="🔑 第 2 步 · 点开一键写入你家的 Thread 网络凭据">🔑 Step 2 · 1-Click Write HA Thread Credential (USB)</summary>
+                        <div class="drawer-code" data-en="1. Keep C5 plugged into your computer USB after Step 1 (yellow LED blinks slowly).
+2. In Home Assistant, open Settings -> Devices &amp; Services -> Thread -> Configure -> click the 'ⓘ' icon on your Preferred Network -> copy the long 'Active dataset TLV' hex string.
+3. Paste it below, click Write, and select the C5 serial port. Once you see '✅ Saved!', move C5 to a hallway USB charger — LED turns solid ON once joined!" data-zh="1. 完成上方第 1 步刷机后，保持 USB 线插在电脑上别拔（此时黄灯慢闪）。
+2. 打开 HA「设置 → 设备与服务 → 点进 Thread → 配置」，点首选网络框右上角的「ⓘ」小图标，把弹窗里 Active dataset TLV 那一整串 0e080000... 字符复制下来。
+3. 粘贴到下面输入框，点蓝色按钮并在弹窗再选一次这块 C5；看到绿色写入成功提示后，拔下插到走廊充电头上，黄灯变常亮即入网成功！">1. Keep C5 plugged into your computer USB after Step 1 (yellow LED blinks slowly).
+2. In Home Assistant, open Settings -> Devices &amp; Services -> Thread -> Configure -> click the 'ⓘ' icon on your Preferred Network -> copy the long 'Active dataset TLV' hex string.
+3. Paste it below, click Write, and select the C5 serial port.</div>
                         <input id="t7-tlv-input" class="tlv-input" type="text" placeholder="0e080000000000010000..." />
                         <button class="mini-action-btn" onclick="provisionT7ThreadTlv(this)" data-en="Write TLV to C5 via USB" data-zh="通过 USB 写入凭据并重启入网">Write TLV to C5 via USB</button>
                         <div id="t7-tlv-status" style="margin-top:0.35rem;font-size:0.75rem;"></div>
@@ -930,8 +1025,8 @@ advanced:
                             </div>
                         </div>
                     </div>
-                    <p class="card-description" data-en="Detects room walking &amp; movement using pure Wi-Fi Channel State Information (CSI) reflections — no PIR or radar module needed." data-zh="无需外接红外或雷达模块，光靠一块裸板捕捉人体走动对室内 Wi-Fi 无线电波的扰动，直接在 HA 生成房间活动传感器与灵敏度滑块。">
-                        Detects room walking &amp; movement using pure Wi-Fi Channel State Information (CSI) reflections — no PIR or radar module needed.
+                    <p class="card-description" data-en="Detects people walking in a room using Wi-Fi radio wave reflections between your router and C5 — zero PIR or radar modules wired." data-zh="什么探头都不用接，光靠一块裸板捕捉人体走动对室内 Wi-Fi 电波造成的波纹变化，直接在 HA 生成房间走动状态与活动强度分值。">
+                        Detects people walking in a room using Wi-Fi radio wave reflections between your router and C5 — zero PIR or radar modules wired.
                     </p>
                     <div class="card-features">
                         <span class="feature-tag" data-en="Zero Extra Parts" data-zh="零外接硬件">Zero Extra Parts</span>
@@ -942,6 +1037,16 @@ advanced:
                         <button slot="activate" data-en="Install &amp; Configure 5G Wi-Fi" data-zh="安装并配置 5G Wi-Fi">Install &amp; Configure 5G Wi-Fi</button>
                     </esp-web-install-button>
                     <div class="unsupported" data-en="Browser not supported" data-zh="浏览器不支持">Browser not supported</div>
+                    <details class="card-drawer">
+                        <summary data-en="📖 Placement, 6-Second Calibration &amp; Walking Test" data-zh="📖 摆放位置、6 秒空房校准与走动测试方法">📖 Placement, 6-Second Calibration &amp; Walking Test</summary>
+                        <div class="drawer-code" data-en="1. Flash above -> connect to 5 GHz Wi-Fi -> plug into a room corner USB charger so walking paths cross between your Wi-Fi router and this C5. Add the discovered device in HA.
+2. Empty-room calibration: step out of the room (or stay completely still), turn ON 'Recalibrate Baseline' in HA, and wait 6 seconds until 'Room Wave Status' shows 'clear'.
+3. Walk into the room: 'Wi-Fi Motion' flips from 0 to 1 ('moving') and 'Movement Score' jumps! (Detects walking/movement; pair with T3 for still sitting.)" data-zh="1. 点上方按钮刷入并连家里 5G Wi-Fi，插到房间角落充电头上（让进门或走动路线正好经过「路由器 ↔ 这块 C5」之间最灵敏），在 HA「设备与服务」添加。
+2. 空房校准：人先离开房间（或站定不动），在 HA 设备页打开 Recalibrate Baseline 开关，等 6 秒看到 Room Wave Status 变为 clear 即校准完成。
+3. 走两步试试：走进房间走两步，Wi-Fi Motion 会立刻从 0 变成 1（moving），Movement Score 分数明显跳升！（注：专测走动，静坐防关灯建议搭配 T3 使用。）">1. Flash above -> connect to 5 GHz Wi-Fi -> plug into a room corner USB charger so walking paths cross between your Wi-Fi router and this C5. Add the discovered device in HA.
+2. Empty-room calibration: step out of the room, turn ON 'Recalibrate Baseline' in HA, and wait 6 seconds until 'Room Wave Status' shows 'clear'.
+3. Walk into the room: 'Wi-Fi Motion' flips from 0 to 1 ('moving') and 'Movement Score' jumps!</div>
+                    </details>
                 </div>
 
                 <!-- T9: Dual-Band RF Spectrum Doctor -->
@@ -957,7 +1062,7 @@ advanced:
                             </div>
                         </div>
                     </div>
-                    <p class="card-description" data-en="Continuously audits 2.4 GHz &amp; 5 GHz channel congestion, neighboring APs, and recommends the cleanest non-overlapping Zigbee &amp; Thread channels in HA." data-zh="定时巡检全屋 2.4G 与 5G 所有信道的邻网拥堵度，在 HA 内直接算出互不打架的最佳 Zigbee 与 Thread 推荐信道。">
+                    <p class="card-description" data-en="Continuously audits 2.4 GHz &amp; 5 GHz channel congestion, neighboring APs, and recommends the cleanest non-overlapping Zigbee &amp; Thread channels in HA." data-zh="定时巡检全屋 2.4G 与 5G 所有信道的邻网拥堵度，在 HA 内直接算出互不打架的最佳 Zigbee 与 Thread 推荐频道号。">
                         Continuously audits 2.4 GHz &amp; 5 GHz channel congestion, neighboring APs, and recommends the cleanest non-overlapping Zigbee &amp; Thread channels in HA.
                     </p>
                     <div class="card-features">
@@ -969,6 +1074,16 @@ advanced:
                         <button slot="activate" data-en="Install &amp; Configure 5G Wi-Fi" data-zh="安装并配置 5G Wi-Fi">Install &amp; Configure 5G Wi-Fi</button>
                     </esp-web-install-button>
                     <div class="unsupported" data-en="Browser not supported" data-zh="浏览器不支持">Browser not supported</div>
+                    <details class="card-drawer">
+                        <summary data-en="📖 How to Read the Report &amp; Tune Your Channels" data-zh="📖 怎么看体检结果并照抄最佳频道号">📖 How to Read the Report &amp; Tune Your Channels</summary>
+                        <div class="drawer-code" data-en="1. Flash above -> connect to 5 GHz Wi-Fi -> plug into a living-room USB charger -> add 'XIAO C5 RF Spectrum Doctor' in HA Settings -> Devices &amp; Services.
+2. It scans all 2.4 GHz &amp; 5 GHz channels every 60s (flip 'Rescan Spectrum Now' ON anytime for an instant scan).
+3. Copy 'Recommended Zigbee Channel' (e.g. 20) into your T1 Zigbee2MQTT config, and 'Recommended Thread Channel' (e.g. 25) into your T2 OpenThread add-on so Wi-Fi, Zigbee, and Thread never collide!" data-zh="1. 点上方按钮刷入并连家里 5G Wi-Fi，插在客厅充电头上，去 HA「设置 → 设备与服务」添加自动发现的设备。
+2. 每 60 秒自动全频段体检一次（想马上刷新就打开设备页里的 Rescan Spectrum Now 开关）。
+3. 直接照抄结果：把 Recommended Zigbee Channel 显示的数字填进 T1 的 Zigbee2MQTT 频道配置，把 Recommended Thread Channel 的数字填进 T2 的 OpenThread 插件频道，Wi-Fi、Zigbee、Thread 从此各走各道不打架！">1. Flash above -> connect to 5 GHz Wi-Fi -> plug into a living-room USB charger -> add 'XIAO C5 RF Spectrum Doctor' in HA Settings -> Devices &amp; Services.
+2. It scans all 2.4 GHz &amp; 5 GHz channels every 60s (flip 'Rescan Spectrum Now' ON anytime for an instant scan).
+3. Copy 'Recommended Zigbee Channel' into T1 and 'Recommended Thread Channel' into T2 so Wi-Fi, Zigbee, and Thread never collide!</div>
+                    </details>
                 </div>
             </div>
         </section>
@@ -1188,6 +1303,12 @@ advanced:
             document.querySelectorAll('[data-en][data-zh]').forEach(el => {
                 el.textContent = el.getAttribute(`data-${lang}`);
             });
+            const guideLink = document.getElementById('c5-guide-link');
+            if (guideLink) {
+                guideLink.href = lang === 'zh'
+                    ? 'https://github.com/Seeed-Projects/Seeed-Homeassistant-Discovery/blob/main/xiao-c5-suite/README_CN.md'
+                    : 'https://github.com/Seeed-Projects/Seeed-Homeassistant-Discovery/blob/main/xiao-c5-suite/README.md';
+            }
             localStorage.setItem('preferred-lang', lang);
         }
         
@@ -1208,50 +1329,55 @@ advanced:
 
         async function provisionT7ThreadTlv(btn) {
             const statusEl = document.getElementById('t7-tlv-status');
-            const hex = (document.getElementById('t7-tlv-input')?.value || '').trim();
-            if (!hex || hex.length < 20) {
-                statusEl.style.color = '#ffb454';
-                statusEl.textContent = currentLang === 'zh' ? '请先粘贴有效的 Thread TLV 十六进制字符串' : 'Please paste a valid Thread TLV hex string first';
+            const hex = (document.getElementById('t7-tlv-input')?.value || '').replace(/\s+/g, '');
+            const zh = currentLang === 'zh';
+            const show = (color, zhText, enText) => {
+                statusEl.style.color = color;
+                statusEl.textContent = zh ? zhText : enText;
+            };
+            if (!/^[0-9a-fA-F]{20,}$/.test(hex)) {
+                show('#ffb454', '请先粘贴从 HA 复制的 Thread 凭据（一长串 0-9、a-f 字符）', 'Paste the Thread dataset TLV copied from Home Assistant (hex characters only)');
                 return;
             }
             if (!('serial' in navigator)) {
-                statusEl.style.color = '#ff6b6b';
-                statusEl.textContent = currentLang === 'zh' ? '当前浏览器不支持 Web Serial' : 'Web Serial is not supported in this browser';
+                show('#ff6b6b', '当前浏览器不支持串口，请使用电脑版 Chrome 或 Edge', 'Web Serial is not supported; use desktop Chrome or Edge');
                 return;
             }
             let port;
+            let reader;
             try {
                 port = await navigator.serial.requestPort();
                 await port.open({ baudRate: 115200 });
                 const writer = port.writable.getWriter();
                 await writer.write(new TextEncoder().encode('TLV:' + hex + '\r\n'));
                 writer.releaseLock();
+                show('#39bae6', '正在写入，请稍候...', 'Writing credentials...');
 
-                statusEl.style.color = '#39bae6';
-                statusEl.textContent = currentLang === 'zh' ? '正在校验并写入片上存储...' : 'Validating and saving to NVS...';
-
-                const reader = port.readable.getReader();
+                reader = port.readable.getReader();
+                const decoder = new TextDecoder();
+                const timer = setTimeout(() => reader.cancel().catch(() => {}), 5000);
                 let buf = '';
-                const deadline = Date.now() + 4000;
-                while (Date.now() < deadline) {
-                    const { value, done } = await Promise.race([
-                        reader.read(),
-                        new Promise(r => setTimeout(() => r({ value: null, done: true }), 1200))
-                    ]);
-                    if (value) buf += new TextDecoder().decode(value);
-                    if (buf.includes('"ok":true')) {
-                        statusEl.style.color = '#3dd68c';
-                        statusEl.textContent = currentLang === 'zh' ? '✅ 写入成功！设备正在重启并加入家庭 Thread 网络' : '✅ Saved! Rebooting into your Home Assistant Thread mesh';
-                        break;
-                    }
-                    if (buf.includes('"ok":false') || done) break;
+                let result = 'timeout';
+                while (true) {
+                    const { value, done } = await reader.read();
+                    if (done) break;
+                    buf += decoder.decode(value, { stream: true });
+                    if (buf.includes('TLV_APPLIED_OK')) { result = 'ok'; break; }
+                    if (/TLV_(INVALID_HEX|TOO_SHORT|SET_ERROR)/.test(buf)) { result = 'bad'; break; }
                 }
-                reader.releaseLock();
-                await port.close();
+                clearTimeout(timer);
+                if (result === 'ok') {
+                    show('#3dd68c', '✅ 写入成功！放大器正在重启并加入家庭 Thread 网络，黄灯由闪烁变为常亮即入网成功', '✅ Saved! The repeater is rebooting into your Thread network; the LED turns solid once joined');
+                } else if (result === 'bad') {
+                    show('#ff6b6b', '凭据格式不对，请回到 HA 重新完整复制一次', 'The dataset was rejected; copy it again from Home Assistant');
+                } else {
+                    show('#ffb454', '没有收到回应：请确认选中的是刷了 T7 的那块 C5，并关闭其他占用串口的网页后重试', 'No reply: make sure you picked the T7 board and no other page holds the port');
+                }
             } catch (err) {
-                statusEl.style.color = '#ff6b6b';
-                statusEl.textContent = (currentLang === 'zh' ? '串口操作失败：' : 'Serial error: ') + err.message;
-                if (port) { try { await port.close(); } catch (_) {} }
+                show('#ff6b6b', '串口操作失败：' + err.message, 'Serial error: ' + err.message);
+            } finally {
+                try { reader && reader.releaseLock(); } catch (_) {}
+                try { port && await port.close(); } catch (_) {}
             }
         }
 

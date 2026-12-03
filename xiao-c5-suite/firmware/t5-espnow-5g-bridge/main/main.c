@@ -1,22 +1,17 @@
 #include <stdio.h>
 #include <string.h>
+#include "c5_espnow_proto.h"
 #include "c5_ha_idf.h"
 #include "esp_log.h"
 #include "esp_now.h"
+#include "esp_timer.h"
 #include "esp_wifi.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/queue.h"
 #include "freertos/task.h"
 
 #define TAG "t5_espnow_5g"
-
-typedef struct __attribute__((packed)) {
-    char magic[4];        // "D4EN"
-    uint8_t version;
-    uint8_t button_event; // 1=single, 2=double, 3=long
-    uint16_t battery_mv;
-    uint16_t seq;
-} d4_espnow_btn_pkt_t;
+#define ACTION_HOLD_US (1000 * 1000)
 
 typedef struct {
     uint8_t src_mac[6];
@@ -48,11 +43,42 @@ static void espnow_recv_cb(const esp_now_recv_info_t *info, const uint8_t *data,
 static const char *action_name(uint8_t ev)
 {
     switch (ev) {
-        case 1:  return "single_press";
-        case 2:  return "double_press";
-        case 3:  return "long_press";
-        default: return "custom_packet";
+        case C5_ESPNOW_ACTION_SINGLE: return "single_press";
+        case C5_ESPNOW_ACTION_DOUBLE: return "double_press";
+        case C5_ESPNOW_ACTION_LONG:   return "long_press";
+        default:                      return "custom_packet";
     }
+}
+
+static bool parse_frame(const rx_item_t *rx, c5_espnow_frame_t *out)
+{
+    if (rx->len < sizeof(*out) || memcmp(rx->data, C5_ESPNOW_MAGIC, 4) != 0) {
+        return false;
+    }
+    memcpy(out, rx->data, sizeof(*out));
+    return out->version == C5_ESPNOW_VERSION;
+}
+
+// Unicast reply lets the sender lock onto this bridge's current 5 GHz channel.
+static void reply_probe(const uint8_t mac[6])
+{
+    if (!esp_now_is_peer_exist(mac)) {
+        esp_now_peer_info_t peer = {0};
+        memcpy(peer.peer_addr, mac, 6);
+        peer.channel = 0; // follow the associated AP channel
+        peer.ifidx = WIFI_IF_STA;
+        peer.encrypt = false;
+        if (esp_now_add_peer(&peer) != ESP_OK) {
+            return;
+        }
+    }
+    const c5_espnow_frame_t ack = {
+        .magic = {'D', '4', 'E', 'N'},
+        .version = C5_ESPNOW_VERSION,
+        .type = C5_ESPNOW_TYPE_PROBE_ACK,
+        .channel = c5_ha_get_wifi_channel(),
+    };
+    esp_now_send(mac, (const uint8_t *)&ack, sizeof(ack));
 }
 
 void app_main(void)
@@ -61,7 +87,7 @@ void app_main(void)
         .role_slug = "espnow",
         .friendly_name = "XIAO C5 5G ESP-NOW Bridge",
         .model = "XIAO ESP32-C5",
-        .version = "1.0.0",
+        .version = "1.1.0",
         .sta_5g_only = true,
     };
     ESP_ERROR_CHECK(c5_ha_init(&cfg));
@@ -80,25 +106,33 @@ void app_main(void)
     c5_ha_set_sensor_float(idx_cnt, 0);
     c5_ha_set_sensor_text(idx_act, "idle", NULL);
 
+    // Each press shows as <action> for ACTION_HOLD_US and then returns to "idle", so
+    // repeated presses of the same kind still produce a state change in Home Assistant.
+    bool action_active = false;
+    int64_t action_since_us = 0;
+    int64_t last_ch_report_us = 0;
+
     for (;;) {
         rx_item_t rx;
-        if (xQueueReceive(s_rx_q, &rx, pdMS_TO_TICKS(5000)) == pdTRUE) {
+        if (xQueueReceive(s_rx_q, &rx, pdMS_TO_TICKS(200)) == pdTRUE) {
+            c5_espnow_frame_t f;
+            const bool known = parse_frame(&rx, &f);
+            if (known && f.type == C5_ESPNOW_TYPE_PROBE) {
+                reply_probe(rx.src_mac);
+                continue;
+            }
+            if (known && f.type == C5_ESPNOW_TYPE_PROBE_ACK) {
+                continue;
+            }
+
             s_pkt_count++;
             char mac_s[20];
             snprintf(mac_s, sizeof(mac_s), "%02X:%02X:%02X:%02X:%02X:%02X",
                      rx.src_mac[0], rx.src_mac[1], rx.src_mac[2],
                      rx.src_mac[3], rx.src_mac[4], rx.src_mac[5]);
 
-            const char *act = "custom_packet";
-            uint16_t batt_mv = 0;
-            uint16_t seq = (uint16_t)s_pkt_count;
-            if (rx.len >= sizeof(d4_espnow_btn_pkt_t) && memcmp(rx.data, "D4EN", 4) == 0) {
-                d4_espnow_btn_pkt_t p;
-                memcpy(&p, rx.data, sizeof(p));
-                act = action_name(p.button_event);
-                batt_mv = p.battery_mv;
-                seq = p.seq;
-            }
+            const char *act = known ? action_name(f.action) : "custom_packet";
+            const unsigned seq = known ? f.seq : (unsigned)(s_pkt_count & 0xFFFF);
 
             char attrs[160];
             snprintf(attrs, sizeof(attrs), "{\"src_mac\":\"%s\",\"rssi\":%d,\"channel\":%u,\"seq\":%u}",
@@ -106,15 +140,26 @@ void app_main(void)
 
             c5_ha_set_sensor_float(idx_cnt, (float)s_pkt_count);
             c5_ha_set_sensor_float(idx_rssi, (float)rx.rssi);
-            if (batt_mv > 0) {
-                c5_ha_set_sensor_float(idx_batt, (float)batt_mv);
+            if (known && f.battery_mv > 0) {
+                c5_ha_set_sensor_float(idx_batt, (float)f.battery_mv);
             }
             c5_ha_set_sensor_float(idx_ch, (float)(rx.channel ? rx.channel : c5_ha_get_wifi_channel()));
             c5_ha_set_sensor_text(idx_mac, mac_s, NULL);
+            if (action_active) {
+                c5_ha_set_sensor_text(idx_act, "idle", NULL);
+            }
             c5_ha_set_sensor_text(idx_act, act, attrs);
+            action_active = true;
+            action_since_us = esp_timer_get_time();
             ESP_LOGI(TAG, "5G ESP-NOW RX from %s: %s (%d dBm, ch %u)", mac_s, act, (int)rx.rssi, rx.channel);
-        } else if (c5_ha_is_wifi_connected()) {
+        } else if (c5_ha_is_wifi_connected() && esp_timer_get_time() - last_ch_report_us >= 5000000LL) {
             c5_ha_set_sensor_float(idx_ch, (float)c5_ha_get_wifi_channel());
+            last_ch_report_us = esp_timer_get_time();
+        }
+
+        if (action_active && esp_timer_get_time() - action_since_us >= ACTION_HOLD_US) {
+            c5_ha_set_sensor_text(idx_act, "idle", NULL);
+            action_active = false;
         }
     }
 }

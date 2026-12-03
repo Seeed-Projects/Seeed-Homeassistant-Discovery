@@ -1,0 +1,16 @@
+{
+  "name": "XIAO C5 5G ESP-NOW Wireless Button",
+  "version": "1.0.0",
+
+  "funding_url": "https://www.seeedstudio.com/",
+  "new_install_prompt_erase": true,
+  "new_install_improv_wait_time": 0,
+  "builds": [
+    {
+      "chipFamily": "ESP32-C5",
+      "parts": [
+        { "path": "firmware.factory.bin", "offset": 0 }
+      ]
+    }
+  ]
+}

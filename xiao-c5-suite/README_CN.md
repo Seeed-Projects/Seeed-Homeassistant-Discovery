@@ -1,69 +1,274 @@
-# XIAO ESP32-C5 智能家居专机固件库（9 款角色按需选刷 · 纯 ESP-IDF 构建）
+# XIAO ESP32-C5 九款智能家居小工具：零基础烧录与 Home Assistant 接入指南
 
-[English](README.md) | [打开网页烧录器](https://seeed-projects.github.io/Seeed-Homeassistant-Discovery/flasher/#xiao-c5-suite)
+[English](README.md) | **简体中文**
 
-本目录存放 **Seeed Studio XIAO ESP32-C5** 智能家居 9 款专机固件的完整 **纯 `ESP-IDF v6.1.1` C/C++ 工程源码**、公共协议组件以及 Home Assistant 联动蓝图。全套方案基于裸板 XIAO ESP32-C5（扣上包装自带的 `FPC Antenna A-01` 双频天线），**零焊接、零外接传感器**，同一时刻每块 C5 刷入并运行其中 1 款角色固件。
+这份指南专门写给**不想研究底层通信协议、只想拿一块（或几块）XIAO ESP32-C5 把家里的智能设备顺畅接进 Home Assistant** 的用户。全程只需点网页按钮和 Home Assistant 界面菜单，不需要敲代码，也不需要焊接任何电线。
 
-- **5 GHz Wi‑Fi 联网类角色（`T3 / T4 / T5 / T8 / T9`）**：内置本仓原生的 **`Seeed HA Discovery`** 通信协议（`_seeed_ha._tcp` 自动发现 + `:80/info` 状态页 + `:81/ws` WebSocket 实时通道），同时支持网页刷机后自动弹出 **Improv 串口配网框** 与 `Seeed-C5-XXXX` 热点网页配网（`http://192.168.4.1`），上线后直接由本仓 `Seeed HA Discovery` 集成自动发现添加。
-- **802.15.4 组网类角色（`T1 / T2 / T6 / T7`）**：直接对接 Home Assistant 生态标准 `Zigbee2MQTT` / `ZHA` 与官方 `OpenThread Border Router` / `Thread` 组件。
+> **核心原则：1 块板子 = 1 个专职小工具。**  
+> 每一块 XIAO ESP32-C5 同一时间刷入并运行下面 9 款固件中的 1 款。以后想给它换个用途，插回电脑重新点一次网页烧录即可直接覆盖。
 
 ---
 
-## 九款纯 ESP-IDF 专机角色一览
+## 一、先对号入座：根据你家里的设备选刷几号工具？
 
-| 角色编号 | ESP-IDF 工程路径 | 烧录站目录 | 安装位置与核心职责 |
+| 你手头有什么设备 / 想解决什么问题 | 该刷几号固件 | 插在哪里供电 | 需要几块 C5 |
 | --- | --- | --- | --- |
-| **T1** | `firmware/t1-zigbee-usb-coord/` | `T1_Zigbee_USB_Coord` | 直插 HA 主机 USB 口：运行 ZBOSS NCP 协调器（`500,000 baud`，`+20 dBm`，支持 200 子设备），对接 `Zigbee2MQTT` |
-| **T2** | `firmware/t2-thread-usb-rcp/` | `T2_Thread_USB_RCP` | 直插 HA 主机 USB 口：运行 OpenThread Spinel RCP（`460,800 baud`），对接 HA 官方 `OpenThread Border Router` 加载项 |
-| **T3** | `firmware/t3-ble-5g-proxy/` | `T3_BLE_5G_Proxy` | 各房间 USB 充电头：NimBLE `50%` 占空比扫描 `BTHome v2` 蓝牙传感器；在 `http://<ip>/` 登记最多 4 台随身设备（MAC / iBeacon UUID / iPhone IRK），每台输出 `Tracked <label> RSSI` 用于房间判定，锁定 **5 GHz Wi‑Fi** 直推 `Seeed HA Discovery` |
-| **T4** | `firmware/t4-thread-5g-otbr/` | `T4_Thread_5G_OTBR` | 屋内任意 USB 充电头：基于官方 `esp_openthread_border_router` 的单芯片 **5 GHz IPv6** 无线边界路由器，支持网页/USB 注入 TLV 并网 |
-| **T5** | `firmware/t5-espnow-5g-bridge/` | `T5_ESPNOW_5G_Bridge` | 屋内居中 USB 充电头：同频接收超低功耗 `ESP-NOW v2` 无线按钮报文（配套发射端示例 `examples/espnow-5g-button/`），毫秒级推送至 HA |
-| **T6** | `firmware/t6-zigbee-repeater/` | `T6_Zigbee_Repeater` | 走廊 / 承重墙外充电头：纯 `802.15.4` `+20 dBm` 常电 Zigbee 路由节点，在 Z2M/ZHA 点「允许入网」3 秒自动接入 |
-| **T7** | `firmware/t7-thread-repeater/` | `T7_Thread_Repeater` | 走廊 / 远端房间充电头：纯 `802.15.4` `+20 dBm` 常电 Thread 全功能路由节点（`FTD`），支持网页串口一键写入 TLV 入网 |
-| **T8** | `firmware/t8-wifi-csi-motion/` | `T8_WiFi_CSI_Motion` | 房间角落充电头：调用 `ESP-IDF` 原生 Wi‑Fi 6 硬件 CSI 子载波幅值湍流算法，零外设检测室内人员走动与活动强度 |
-| **T9** | `firmware/t9-rf-spectrum-doctor/` | `T9_RF_Spectrum_Doctor` | 客厅充电头：周期扫描全屋 `2.4 GHz` 与 `5 GHz` 信道拥堵度，在 HA 内自动算出互不打架的最佳 Zigbee 与 Thread 推荐信道 |
-
-所有固件统一复用板载 `GPIO27` 黄色状态指示灯展示运行与配对状态，长按 `BOOT`（`GPIO28`）满 5 秒可清空 NVS 网络配置恢复出厂设置。
+| 家里有 **Zigbee 设备**（包装盒印有 Zigbee 的温湿度计、门磁、人体传感器、开关，如绿米 Aqara / 涂鸦 / 宜家等），想接进 HA | **T1 · USB Zigbee 总接收棒** | 直接插在运行 Home Assistant 的主机 USB 口上 | 1 块 |
+| 家里有 **Thread / Matter 设备**（包装盒印有 Thread 网格标或 Matter 标的灯泡、插座、门锁），且 HA 主机方便插 USB | **T2 · USB Thread 边界接收棒**（首选最稳） | 直接插在 Home Assistant 主机 USB 口上 | 1 块 |
+| 家里有 **蓝牙温湿度计**，或想拿**手机 / 手表 / 防丢器**实现「人走到哪个房间，哪个房间的灯自动亮」 | **T3 · 5G 蓝牙代理与房间定位器** | 插在每个房间的手机 USB 充电头上 | 每个房间 1 块 |
+| 家里有 **Thread 设备**，但 HA 装在虚拟机 / NAS 里或锁在弱电箱铁盒里**不方便插 USB** | **T4 · 5G 无线 Thread 边界路由器** | 插在客厅墙面任意 USB 充电头上 | 1 块 |
+| 想自己做一个**免布线床头无线开关**（单击开灯、双击关全屋、长按切场景，毫秒级响应） | **T5 · 5G 无线接收桥** + **配套无线按钮** | T5 插屋里充电头；按钮插充电宝或床头充电头 | 2 块（1 收 1 发） |
+| 家里最里面的卧室 / 阳台隔了两堵墙，**Zigbee 门磁或温湿度计老掉线** | **T6 · Zigbee 穿墙信号放大器** | 插在走廊中间的 USB 充电头上当「传话筒」 | 按需 1~2 块 |
+| 家里远端房间的 **Thread / Matter 灯泡或门锁信号弱、响应慢** | **T7 · Thread 穿墙信号放大器** | 电脑写好凭据后，插在走廊中间的 USB 充电头上 | 按需 1~2 块 |
+| 手上**没有任何传感器**，想光靠一块裸板检测房间里有没有人走动 | **T8 · 免传感器 Wi‑Fi 波纹走动检测器** | 插在房间角落的 USB 充电头上 | 每个要测的房间 1 块 |
+| 家里无线设备偶发卡顿，想查查**周围 Wi‑Fi 有多挤、Zigbee 和 Thread 设几号频道最干净** | **T9 · 全屋 2.4G / 5G 无线频谱体检仪** | 插在客厅任意 USB 充电头上 | 1 块 |
 
 ---
 
-## 目录结构
+## 二、开工前必做的 3 件小事（只需准备一次）
+
+### 1. 扣紧包装盒自带的黑色贴片天线（极其重要！）
+打开 XIAO ESP32-C5 包装盒，取出附带的那片黑色软贴片天线，对准板子上的金色圆形小天线座垂直往下按，听到轻微「**咔哒**」声即扣紧。不扣天线时无线距离不到半米，扣好后才能穿墙覆盖全屋。
+
+### 2. 准备一根能传数据的 USB Type-C 线 + 电脑 Chrome / Edge 浏览器
+- 请使用手机原装数据线或确认能传数据的 Type-C 线（桌面小风扇送的纯充电线电脑认不出设备）。
+- 网页在线烧录使用浏览器串口功能，请用电脑版 **Chrome** 或 **Edge** 打开烧录页（Safari 和手机浏览器不支持串口烧录）。
+
+### 3. 在 Home Assistant 装好 `Seeed HA Discovery` 插件（T3 / T4 / T5 / T8 / T9 用）
+如果你要刷 **T3、T4、T5、T8、T9** 这五款走家里 5G Wi‑Fi 的工具，先在 Home Assistant 装一次本插件（已装过直接跳过）：
+- **方法 A（通过 HACS 安装）**：打开 HA → 左侧 `HACS` → 右上角 `⋮` → `自定义存储库（Custom repositories）` → 地址填 `https://github.com/Seeed-Projects/Seeed-Homeassistant-Discovery`，类别选 `集成（Integration）` → 下载安装 **Seeed HA Discovery** → 重启一次 Home Assistant。
+- **方法 B（直接拷文件夹）**：把仓库里的 `Seeed-Homeassistant-Discovery/custom_components/seeed_ha_discovery` 整个文件夹复制到你 HA 配置目录的 `config/custom_components/seeed_ha_discovery` → 重启一次 Home Assistant。
+
+---
+
+## 三、通用烧录与连网操作（所有工具第 1 步都一样）
+
+### 第 1 步：网页一键把固件刷进 C5（约 1 分钟）
+1. 用数据线把 XIAO ESP32-C5 插到电脑 USB 口。
+2. 用电脑 Chrome / Edge 打开烧录页（本地预览地址 `http://localhost:8090/flasher/#xiao-c5-suite`，或在线烧录页地址）。
+3. 找到你要做的那个工具卡片（`T1` ~ `T9`），点击绿色的 **「安装固件」** 或 **「安装并配置 5G Wi‑Fi」** 按钮。
+4. 浏览器左上角会弹出一个串口选择框，选中带有 **`USB JTAG/serial debug unit`** 字样的那一项，点 **连接（Connect）**。
+   > 💡 **没看到这个端口？** 先检查是不是纯充电线；如果线没问题，用指甲按住板子上的微型按键 **`BOOT`** 别松手，重新插上 USB 线后再松手，列表里就一定会出现它。
+5. 在接下来的弹窗点 **`Install ...`** → 勾选 **`Erase device`（清空旧数据安装）** → 点 **`Install`**，等待圆圈进度条转完显示 `Installation complete!` 即烧录成功。
+
+### 第 2 步：联网类工具怎么连上家里 5G Wi‑Fi 并加进 HA（仅 T3 / T4 / T5 / T8 / T9 需要）
+> `T1、T2、T6、T7` 不连 Wi‑Fi，刷完直接看下面各自章节即可。
+
+1. **在刷机弹窗直接填 5G Wi‑Fi（最推荐）**：烧录刚显示完成时，点弹窗里的 **`Configure Wi-Fi`** → 选择你家路由器的 **5G Wi‑Fi 名称**（注意这五款工具专门走高速不拥堵的 **5G 频段**，请选择家里 5G 频段的 Wi‑Fi 名称（如带 `_5G` 后缀或已开启 5G 的双频合一网络））→ 输入密码点连接。连接成功后可以直接点 `Visit Device` 查看板子后台页。
+   > 💡 **不小心把刷机弹窗关掉了怎么办？** 打开手机或电脑的 Wi‑Fi 列表，连上板子自己发出的免密码热点 **`Seeed-C5-xxx`**，浏览器打开 `http://192.168.4.1`，填你家的 5G Wi‑Fi 名称和密码点保存即可。
+2. **在 Home Assistant 一键认领**：打开 Home Assistant → 左下角 **`设置` → `设备与服务`** → 页面最上方会自动跳出蓝色的 **`已发现：Seeed HA Discovery`** 卡片 → 点 **`配置` → `提交`**，选一下它放在哪个房间，接入完成！
+
+### 认识板子上的 1 盏灯和 1 个按键（所有工具通用）
+- **黄色小灯慢闪**：正在等待配 Wi‑Fi，或者正在等待加入 Zigbee / Thread 网络。
+- **黄色小灯常亮**：已经连上网络，正在正常工作。
+- **想推翻重配**：通电状态下按住板子上的 **`BOOT`** 小按钮**满 5 秒**松手，板子会自动清空已保存的无线配置并重启回到初始待配状态。
+
+---
+
+## 四、九款工具逐个手把手接入与测试教程
+
+---
+
+### 【T1】USB Zigbee 3.0 总接收棒 —— 把家里的 Zigbee 传感器/开关接进 HA
+
+- **适合什么情况**：手里有绿米 Aqara、小米 Zigbee 款、涂鸦、宜家、SONOFF 等包装上写着 **Zigbee** 的温湿度计、门窗磁、人体感应器、插座开关，家里还没有 Zigbee 网关。
+- **一步步怎么操作**：
+  1. **刷机并插到 HA 主机**：在电脑网页刷好 **T1** 固件，拔下来**插到你运行 Home Assistant 那台主机的 USB 口上**（板子黄灯常亮）。
+  2. **去 HA 查出这根棒子的真实 USB 地址**：
+     - 打开 HA 左下角 **`设置` → `系统` → `硬件`** → 点击页面上的 **`全部硬件`（All Hardware）**；
+     - 在顶部搜索框输入 `Espressif`；
+     - 在展开的信息里找到 `/dev/serial/by-id/` 开头的那一整行（长这样：`/dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_XX:XX:XX:XX:XX:XX-if00`），**整行复制下来备用**。
+  3. **安装并填写 Zigbee2MQTT 配置（网页卡片上「复制配置」就是贴在这里！）**：
+     - 打开 HA **`设置` → `加载项`（Add-ons）→ `加载项商店`**：先确保装好并启动了官方的 **`Mosquitto broker`**；再安装 **`Zigbee2MQTT`**（若商店搜不到，点商店右上角 `⋮ → 仓库`，粘贴 `https://github.com/zigbee2mqtt/hassio-zigbee2mqtt` 添加后即可搜到）。
+     - 点进 `Zigbee2MQTT` 顶部的 **`配置`（Configuration）** 标签页（切到右上角 `⋮ → 以 YAML 编辑`，或在对应输入框填写），把烧录页 T1 卡片点「复制配置」拿到的内容贴进去，并**把 `port:` 后面带 `XXXXXX` 的示例路径替换成你第 2 步复制的真实地址**：
+       ```yaml
+       serial:
+         port: /dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_替换成你自己的真实尾号-if00
+         adapter: zboss
+         baudrate: 500000
+         rtscts: false
+       advanced:
+         channel: 20
+         transmit_power: 20
+       ```
+     - 点击底部**保存**，回到「信息」页点击**启动**（并打开「显示在侧边栏」）。
+  4. **把你家里的 Zigbee 设备配对进来（测试效果）**：
+     - 点击 HA 左侧栏的 **`Zigbee2MQTT`** 进入管理界面，点击最上方顶栏的 **`允许入网`（Permit join (All)）** 按钮，页面开始 4 分钟倒计时；
+     - 拿起你手头的 Zigbee 温湿度计或门磁，用卡针长按它的配对小孔/按键约 **5 秒**，直到传感器上的小灯连闪几下；
+     - 等 5 ~ 15 秒，网页列表里就会自动蹦出这只传感器！回到 HA「设置 → 设备与服务 → MQTT」里就能看到它的实时温度、湿度和电量了。
+
+---
+
+### 【T2】USB Thread 边界接收棒 —— 把家里的 Thread / Matter 设备接进 HA
+
+- **适合什么情况**：手里有印着 **Thread** 标志（常见为 **Matter over Thread**）的智能灯泡、插座、门磁、智能门锁，且 HA 主机上有空闲 USB 口。
+- **一步步怎么操作**：
+  1. **刷机并插到 HA 主机**：电脑网页刷好 **T2** 固件，拔下来**插到 HA 主机的 USB 口上**（黄灯常亮）。
+  2. **绑定 HA 官方插件（网页卡片下方的 4 条参数就是填在这里！）**：
+     - 打开 HA **`设置` → `加载项` → `加载项商店`**，搜索安装官方的 **`OpenThread Border Router`**；
+     - 点进该加载项顶部的 **`配置`（Configuration）** 页：
+       - **`device`（串口设备）**：点下拉框，选中带 `Espressif_USB_JTAG_serial_debug_unit` 的那一项；
+       - **`baudrate`（波特率）**：选 `460800`；
+       - **`flow_control`（硬件流控）**：关闭（取消勾选）；
+       - 如果看到频道（Channel）选项，建议选 `25`（正好和上面 T1 Zigbee 的 `20` 频道错开，两边绝不抢道）；
+     - 点**保存**，切回「信息」页点击**启动**。
+  3. **把家庭 Thread 通行证同步到你手机上**：
+     - 等半分钟后，打开 HA **`设置` → `设备与服务` → `Thread` → 点 `配置`**，确认刚刚生成的 OpenThread 网络处于「首选网络（Preferred network）」位置（如果不是，点一下设为首选）；
+     - 拿出你的手机，打开 **Home Assistant 手机 App** → 左下角 `设置` → `伴侣应用（Companion App）` → `故障排除（Troubleshooting）` → 点击 **`同步 Thread 凭据`（Sync Thread credentials）**。
+  4. **扫码把你的 Thread 设备加进 HA（测试效果）**：
+     - 给你的 Matter over Thread 灯泡或插座通电（新设备通电默认处于配对状态）；
+     - 在 **手机 Home Assistant App** 里打开 `设置` → `设备与服务` → 右下角 **`添加集成` → `添加 Matter 设备`**；
+     - 对准设备机身或说明书上的 **Matter 二维码**一扫，等几十秒手机提示添加成功，就能在 HA 界面里秒开秒关这盏灯了！
+
+---
+
+### 【T3】5G 蓝牙代理与房间定位器 —— 读蓝牙温湿度计 +「人到哪个房间亮哪个灯」
+
+- **适合什么情况**：
+  1. 把房间里的蓝牙温湿度计/门磁（BTHome 广播格式）通过高速 5G Wi‑Fi 接进 HA；
+  2. 在客厅、书房、卧室各插一块，靠你口袋里的手机、手表或钥匙扣防丢器自动判断**你在哪个房间**，做到人进书房书房灯亮、人回卧室书房灯自动关。
+- **一步步怎么操作**：
+  1. **刷机连 5G 并加进 HA**：按上面「第三章」通用步骤刷好 **T3**，弹窗填好家里 **5G Wi‑Fi**，去 HA「设置 → 设备与服务」把自动发现的设备添加进来，按摆放位置改个好记的名字（例如 `书房蓝牙代理`），然后插在该房间的手机充电头上。
+  2. **玩法一：免配对接入蓝牙温湿度计（测试效果）**：
+     - 把支持未加密 BTHome v2 广播的蓝牙传感器（如刷了开源 BTHome 固件的小米温湿度计 2、Shelly BLU 系列等）放在房间里；
+     - **不需要按任何配对键**，等 5 ~ 10 秒打开 HA 里的这台 T3 设备页，下面就会自动多出它的温度、湿度、电量和信号强度读数！
+  3. **玩法二：登记你的手机或防丢器，测试房间定位**：
+     - 在 HA 里点进这台 T3 设备 → 点击设备信息卡片里的 **`访问`（Visit）**（会直接在浏览器打开板子自己的后台网页 `http://<板子IP>/`）；
+     - 往下拉找到 **`Tracked Devices (Room Presence)`** 区域：
+       - **左边小格（名字）**：填一个英文代号，比如 `xiaodu_phone`（⚠️ **关键：家里每个房间的 T3 左边都填这同一个名字**）；
+       - **右边大格（你的随身设备标识）**：按你随身带的东西三选一填写：
+         - **用蓝牙防丢器 / 手环（最省心）**：把防丢器贴在 C5 板子旁边等 5 秒，刷新一下板子网页，看上面 `Nearest Beacon MAC` 显示的那串 `AA:BB:CC:DD:EE:FF` 地址，原样抄进右边格子；
+         - **用安卓手机**：打开手机 Home Assistant App → `设置` → `伴侣应用` → `管理传感器` → 蓝牙传感器分类下点进 **`BLE Transmitter`（蓝牙发射器）** 打开开关，把底下显示的 `UUID`（形如 `xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`）复制填进右边格子；
+         - **用苹果 iPhone / Apple Watch**：填入该设备的 32 位十六进制身份密钥（`IRK`）；
+     - 点击绿色 **`Save Tracked Devices`** 按钮，板子自动重启。
+     - **怎么确认定位通了**：回到 HA 这台 T3 设备页，会多出一个叫 **`Tracked xiaodu_phone RSSI`** 的信号值（离得越近数字越大，如 `-50 dBm`；离开房间超过 15 秒变成 `-100 dBm`）。拿着手机在两个插了 T3 的房间来回走，看哪边的数字更大，HA 就知道你在哪间房！
+     - **进阶连上自动开关灯**：把仓库 `home-assistant/room_presence_template.yaml` 加入 HA 配置生成「当前所在房间」传感器，再把 `blueprint_room_follow.yaml` 拷进 HA `config/blueprints/automation/seeed/` 目录，就能在 HA「自动化 → 蓝图」里勾选房间和灯一键启用了。
+
+---
+
+### 【T4】5G 无线 Thread 边界路由器 —— 不插主机 USB 口的无线 Thread 网关
+
+- **适合什么情况**：你想接 Thread 设备，但你的 Home Assistant 装在虚拟机、群晖 NAS 里，或者主机塞在门口金属弱电箱里信号根本出不来——不想往主机上插 T2 时，拿一块 C5 刷 **T4** 插在客厅插座上就能隔空当网关。
+- **一步步怎么操作**：
+  1. **刷机连 5G 并加进 HA**：确保家里路由器开启了常规 IPv6；刷入 **T4**，弹窗连上家里 **5G Wi‑Fi**，在 HA「设置 → 设备与服务」点自动发现添加它，插在客厅任意 USB 充电头上。
+  2. **两种用法任选其一**：
+     - **家里之前没有任何 Thread 网络**：通电连上 5G Wi‑Fi 后，它已经自己在 25 号频道建好了一张新的 Thread 网！看 HA 里它的 `Thread Role` 显示 `leader` 就说明已经就绪。
+     - **家里已经有 HA Thread 网络，想让它并入同一张网（板子网页那个输入框就是干这个的！）**：
+       1. 打开 HA **`设置` → `设备与服务` → `Thread` → 点 `配置`** → 在首选网络卡片右上角点 **`ⓘ` 图标** → 复制弹窗里那长串 `0e080000...` 开头的字符（`Active Dataset TLV`）；
+       2. 在 HA 点进这台 T4 设备的 **`访问`（Visit）** 打开板子网页，找到 **`Join Existing HA Thread Network (TLV)`** 输入框，粘贴进去点提交；
+       3. 等几秒刷新，HA 里 `Thread Role` 变成 `router` 或 `leader`、`Thread Network Name` 变成你家的网络名，即并网成功！
+
+---
+
+### 【T5】5G 极速无线接收桥 + 配套无线按钮 —— 两块 C5 做免布线遥控开关
+
+- **适合什么情况**：床头没留双控开关、书桌底下想贴个一键静音/开灯按钮——拿 **2 块 C5**，第 1 块刷 **T5** 插充电头当接收器，第 2 块刷「配套无线按钮」插充电宝或床头充电头，不用配对也不用给按钮填 Wi‑Fi 密码，一按毫秒级触发 HA 动作！
+- **一步步怎么操作与测试**：
+  1. **刷第 1 块 C5（接收桥）**：在烧录页 **T5** 卡片点绿色主按钮烧录 → 弹窗连上家里 **5G Wi‑Fi** → 在 HA「设置 → 设备与服务」添加这台 `XIAO C5 5G ESP-NOW Bridge`，保持通电。
+  2. **刷第 2 块 C5（无线遥控按钮）**：
+     - 把第 2 块 C5 插到电脑上；
+     - 点开烧录页 **T5 卡片下方的折叠栏「🔘 第 2 块 C5：一键刷入配套无线按钮」**，点击里面的烧录按钮直接刷入；
+     - **刷完不需要配任何 Wi‑Fi！** 直接留在电脑上或插在充电宝上都能测。
+  3. **按按键看 HA 实时跳字（测试效果）**：
+     - 打开 HA 里第 1 块 T5 的设备页，盯着 **`Last Button Action`** 这一行，用手按第 2 块板子上的 **`BOOT`** 小按钮：
+       - **按一下松手（单击）** → 瞬间跳成 **`single_press`**；
+       - **快速连按两下（双击）** → 瞬间跳成 **`double_press`**；
+       - **按住约 1 秒（长按）** → 瞬间跳成 **`long_press`**；
+       - 每次显示 1 秒后会自动归零回 `idle`，方便你连续按也能每次触发（发射成功时第 2 块黄灯只闪一下就灭；如果连闪 3 下，说明第 1 块 T5 没通电或不在附近）。
+  4. **在 HA 里绑定控制一盏灯**：
+     - 打开 HA **`设置` → `自动化与场景` → 右下角 `创建自动化` → `创建新的自动化`**；
+     - **当（添加触发条件）**：选 `实体` → `状态` → 实体搜 `Last Button Action` → **变为（To）** 手动填 `single_press`；
+     - **那么做（添加动作）**：选 `灯光` → `切换（Toggle）` → 选中你想控制的房间灯 → 点**保存**！双击和长按用同样方法还能再绑两个不同场景。
+
+---
+
+### 【T6】Zigbee 3.0 穿墙信号放大器 —— 3 秒解决远端传感器掉线
+
+- **适合什么情况**：家里已经装好了 **T1**（或任何其他 Zigbee 网关），但隔了两堵墙的卫生间漏水贴、阳台门磁老失联——刷一块 **T6** 插在过道插座上接力传信号。
+- **一步步怎么操作（全程无需填 Wi‑Fi）**：
+  1. 在电脑网页点 **T6** 卡片「安装固件」，刷完拔下来插在走廊的 USB 充电头上，此时板子上的**黄灯一闪一闪**（代表正在找你家的 Zigbee 网）。
+  2. 打开 HA 里的 **`Zigbee2MQTT`** 界面点顶部 **`允许入网`（Permit join）**（如果你用的是 HA 内置的 `ZHA` 集成，则打开 `设置 → 设备与服务 → Zigbee Home Automation → 添加设备`）。
+  3. **等 3 秒钟**：手里的 C5 板子黄灯自动从闪烁变成**常亮**，同时 HA 页面跳出一台名叫 **`XIAO-C5-ZB-Repeater`** 的新设备！
+  4. **怎么测试成功了**：在 HA 里点一下这台新设备的开关按钮，走廊插座上那块 C5 的小黄灯会跟着亮灭；过一会儿远端传感器的信号格数（`LQI`）就会明显回升。
+
+---
+
+### 【T7】Thread 穿墙信号放大器 —— 网页一键写凭据，消除 Thread 信号死角
+
+- **适合什么情况**：家里已经有了 Thread 网络（装好了 **T2** / **T4**，或者家里有 Apple TV / HomePod mini），想给走廊加一个大功率信号中继点，让最远房间的 Matter over Thread 灯泡/门锁不掉线。
+- **一步步怎么操作（烧录页 T7 卡片下方那个粘贴框就是在这用的！）**：
+  1. **刷入固件后先别拔 USB 线**：在电脑烧录页点 **T7** 卡片「安装固件」，进度条走完关闭弹窗，**保持这块 C5 继续插在电脑 USB 口上**（此时板子黄灯慢闪）。
+  2. **去 HA 复制你家的 Thread 网络通行证**：
+     - 打开 HA **`设置` → `设备与服务` → `Thread` → 点 `配置`**；
+     - 在「首选网络」卡片右上角点一下圆圈 **`ⓘ` 图标**；
+     - 弹窗里会显示一长串 `0e080000...` 开头的字母加数字（`Active Dataset TLV`），把它**完整复制下来**。
+  3. **回烧录页点一下写进板子**：
+     - 点开烧录页 **T7 卡片下方的折叠栏「🔑 刷后一键写入家庭 Thread 网络凭据」**；
+     - 把刚才复制的那长串字符粘贴进输入框，点击 **`通过 USB 写入凭据并重启入网`**；
+     - 浏览器弹出串口框时，再选一次这块 `USB JTAG/serial debug unit` 点连接。
+  4. **怎么确认成功了**：网页显示绿字「`✅ 写入成功！`」，同时低头看手里的 C5——等 3 ~ 5 秒重启完，**板子黄灯由慢闪变成稳定常亮**，就证明它已经成功连进你家的 Thread 网格了！现在拔下来插到走廊任意 USB 充电头上即可长期工作。
+
+---
+
+### 【T8】免传感器 Wi‑Fi 波纹走动检测器 —— 一块裸板感知房间有人走动
+
+- **适合什么情况**：不想买红外人体传感器也不想接线，直接拿一块裸 C5 插在房间角落充电头上，有人在屋里走动搅动了路由器和 C5 之间的无线电波，HA 就能立刻知道「屋里有人在动」。
+- **一步步怎么操作与测试**：
+  1. **刷机连 5G 并加进 HA**：刷好 **T8**，弹窗连上家里 **5G Wi‑Fi**，在 HA「设置 → 设备与服务」点自动发现添加 `XIAO C5 Wi-Fi Wave Motion`。
+  2. **选个好位置并给它 10 秒钟记住空房间**：
+     - 把它插在房间另一侧墙角的充电头上（建议与路由器隔开 2 米以上，让「路由器 — 人常走过的区域 — 这块 C5」跨过房间中央）；
+     - **刚插上电的前 10 秒，人先走出房间（或坐在椅子上完全不动）**，让它自动采集 6 秒空房间的平静电波（HA 里 `Room Wave Status` 会从 `calibrating` 变成 `clear`）。
+  3. **走进房间测试效果**：
+     - 打开手机 HA 盯着这台设备的页面，起身在房间里走两步：
+       - **`Wi-Fi Motion`** 会立刻从 `0` 变成 **`1`**；
+       - **`Room Wave Status`** 从 `clear` 变成 **`moving`**；
+       - **`Movement Score`**（活动能量分，`0` ~ `100%`）明显跳高；
+     - 走出房间静止几秒后，数值自动回到 `0` 和 `clear`。
+  4. **搬动家具后怎么重新校准**：趁屋里没人时，在 HA 设备页点一下 **`Recalibrate Baseline`** 开关（点开后它会自动弹回关闭并重新校准 6 秒）。
+     > 💡 *注*：无线波纹专门捕捉**走动与肢体动作**；如果你坐在椅子上长时间一动不动，搭配同房间的 **T3 手机定位** 一起用（使用 `home-assistant/blueprint_room_follow.yaml` 蓝图），就能做到「忘带手机进屋也能亮灯，坐着不动看书也绝不误关灯」。
+
+---
+
+### 【T9】全屋 2.4G / 5G 无线频谱体检仪 —— 一眼看清谁在干扰、推荐最佳频道
+
+- **适合什么情况**：总觉得家里的智能开关偶尔慢半拍，想知道邻居家的 Wi‑Fi 把哪几个频道占满了，以及你家的 **T1（Zigbee）** 和 **T2（Thread）** 到底设在几号频道最稳。
+- **一步步怎么操作与读数**：
+  1. **刷机连 5G 并加进 HA**：刷好 **T9**，弹窗连上家里 **5G Wi‑Fi**，在 HA「设置 → 设备与服务」添加 `XIAO C5 RF Spectrum Doctor`，插在客厅充电头上。
+  2. **等 10 秒看体检报告（测试效果）**：点进 HA 设备页，直接看这几项大白话结果：
+     - **`2.4 GHz Congestion` / `5 GHz Congestion`**：家里 2.4G 和 5G 频段的拥堵百分比（数字越小越干净）；
+     - **`Nearby APs 2.4G` / `5G`**：周围搜到了多少个邻居家的路由器信号；
+     - **`Recommended Zigbee Channel`**：根据你家实测环境算出来的**最佳 Zigbee 频道号**（直接拿去填在 T1 的 `channel:` 里）；
+     - **`Recommended Thread Channel`**：和上面自动错开、互不干扰的**最佳 Thread 频道号**（直接拿去设在 T2 的频道里）；
+     - **`Channel Separation Advice`**：一句话错频总结建议。
+  3. 它每 60 秒自动重扫一次；想立刻刷新一遍体检结果，点一下设备页里的 **`Rescan Spectrum Now`** 开关即可。
+
+---
+
+## 五、常见问题 30 秒急救包
+
+| 遇到的现象 | 一步解决办法 |
+| --- | --- |
+| 点网页烧录按钮后，列表里没有 `USB JTAG/serial debug unit` | 1. 换一根能传数据的手机 Type-C 线；2. 按住板子上的小按键 `BOOT` 不松手，插上 USB 线后再松手重试。 |
+| 刷完弹窗点 `Configure Wi-Fi` 找不到我家 Wi‑Fi 名字 | T3 / T4 / T5 / T8 / T9 专门锁定连接 **5G Wi‑Fi** 高速频段。请选家里带 `_5G` 的名称；若路由器关了 5G，去路由器后台开启 5G 频段，或连板子发出的 `Seeed-C5-xxx` 热点访问 `http://192.168.4.1` 手动填写。 |
+| 板子黄灯已经常亮连上 Wi‑Fi 了，但 HA 没弹出「已发现」 | 1. 确认 HA 已装好第二章说的 `Seeed HA Discovery` 插件并重启过 HA；2. 若路由器开了 AP 隔离拦住了自动广播，可在 HA「设备与服务 → 添加集成 → 搜 Seeed HA Discovery」里直接输入板子的 IP 地址手动添加。 |
+| 想改换这块的 Wi‑Fi 密码，或者把 Zigbee/Thread 放大器换到别的家庭网 | 通电状态下按住板子上的 `BOOT` 小键**满 5 秒**松手，板子清空记忆重启，黄灯恢复闪烁即可重新配置。 |
+| 这块 C5 测完了 T8，想改成 T3 用可以吗？ | 完全可以！直接插回电脑 USB 口，在烧录网页点 T3 的安装按钮并勾选 `Erase device`，1 分钟就变成新工具了。 |
+
+---
+
+## 附：工程目录与开发者自行编译说明（普通用户无需操作）
+
+所有预编译 `.factory.bin` 固件均已内置于 `../docs/flasher/firmware/XIAO_ESP32C5_Suite/`，网页即点即刷。如需修改源码并在本地基于 **`ESP-IDF v6.1.1`** 重新构建：
 
 ```text
 xiao-c5-suite/
-├── components/
-│   ├── c5_ha_idf/                      # 纯 ESP-IDF 5G 配网（串口 Improv + SoftAP）与 Seeed HA Discovery 服务端组件
-│   └── rf_survey/                      # 纯 C 双频 Wi-Fi 信道拥堵扫描与 802.15.4 错频顾问组件
-├── firmware/
-│   ├── t1-zigbee-usb-coord/            # T1: ESP-IDF ZBOSS NCP USB 协调器工程
-│   ├── t2-thread-usb-rcp/              # T2: ESP-IDF OpenThread Spinel USB RCP 工程
-│   ├── t3-ble-5g-proxy/                # T3: ESP-IDF NimBLE 5G BTHome 与信标定位网关工程
-│   ├── t4-thread-5g-otbr/              # T4: ESP-IDF 5G 单芯片无线 Thread 边界路由器工程
-│   ├── t5-espnow-5g-bridge/            # T5: ESP-IDF 5G ESP-NOW v2 极速无线接收桥工程
-│   ├── t6-zigbee-repeater/             # T6: ESP-IDF +20 dBm Zigbee 3.0 穿墙中继工程
-│   ├── t7-thread-repeater/             # T7: ESP-IDF +20 dBm OpenThread FTD 穿墙中继工程
-│   ├── t8-wifi-csi-motion/             # T8: ESP-IDF Wi-Fi 6 CSI 免传感器波纹走动检测工程
-│   └── t9-rf-spectrum-doctor/          # T9: ESP-IDF 双频无线频谱体检仪工程
-├── examples/
-│   └── espnow-5g-button/               # 配合 T5 使用的单键 5G ESP-NOW 无线按钮发射端示例
-├── home-assistant/
-│   ├── blueprint_room_follow.yaml      # 蓝牙房间定位 + Wi-Fi 波纹防误关「灯随人动」自动化蓝图
-│   ├── room_presence_template.yaml     # 比较各房间 T3「Tracked <label> RSSI」的房间判定模板
-│   └── dashboard_whole_home.yaml       # 全屋多协议节点状态总览仪表盘
-└── tools/
-    └── build_and_sync.sh               # 使用 idf.py 一键编译全部 9 款固件并同步至 ../docs/flasher/
+├── components/           # 5G 配网 + Seeed HA Discovery 服务端、ESP-NOW 对频协议与频谱扫描公共组件
+├── firmware/             # T1 ~ T9 九款独立纯 ESP-IDF 工程源码
+├── examples/             # 配合 T5 使用的 5G ESP-NOW 无线按钮工程源码
+├── home-assistant/       # 房间判定模板、灯随人动自动化蓝图与全屋仪表盘配置
+└── tools/build_and_sync.sh
 ```
 
----
-
-## 从源码编译与同步至烧录站
-
-统一使用 **`ESP-IDF v6.1.1`**：
-
 ```bash
-# 使用 idf.py 全量编译 T1~T9 并将 0x0 合并镜像与 manifest.json 同步至 docs/flasher/
 ./xiao-c5-suite/tools/build_and_sync.sh --build
-
-# 仅将已编译产物同步刷新至 docs/flasher/
-./xiao-c5-suite/tools/build_and_sync.sh
 ```

@@ -45,6 +45,7 @@ ROLES=(
   "T7_Thread_Repeater|$IDF_CACHE/t7-threp/firmware.factory.bin|XIAO C5 Thread Range Extender|0|"
   "T8_WiFi_CSI_Motion|$IDF_CACHE/t8-csi/firmware.factory.bin|XIAO C5 Sensorless Wi-Fi Wave Motion|15|seeed_ha_discovery"
   "T9_RF_Spectrum_Doctor|$IDF_CACHE/t9-spectrum/firmware.factory.bin|XIAO C5 Dual-Band RF Spectrum Doctor|15|seeed_ha_discovery"
+  "ESPNOW_5G_Button|$IDF_CACHE/espnow-btn/firmware.factory.bin|XIAO C5 5G ESP-NOW Wireless Button|0|"
 )
 
 mkdir -p "$FLASHER_SUITE_DIR"
