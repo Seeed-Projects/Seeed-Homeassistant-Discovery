@@ -1,0 +1,83 @@
+title: XIAO ESP32-C5 Whole-Home Wireless Suite
+# Entity IDs follow Home Assistant's default naming for Seeed HA Discovery devices:
+# sensor.<device_name>_<entity_name>. Rename each XIAO C5 device by room in HA
+# (e.g. "Study C5 BLE") and update the IDs below to match.
+views:
+  - title: XIAO C5 Whole-Home Center
+    path: xiao-c5-suite
+    icon: mdi:home-wireless-outline
+    type: sections
+    max_columns: 3
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: Room Presence & Wave Motion (T3 + T8)
+            icon: mdi:walk
+          - type: tile
+            entity: sensor.xiaodu_phone_room
+            name: Current Tracked Room (T3 Nearest Beacon)
+            icon: mdi:map-marker-account
+            color: amber
+          - type: tile
+            entity: sensor.xiao_c5_wi_fi_wave_motion_wi_fi_motion
+            name: Study Wave Motion (T8)
+            icon: mdi:sine-wave
+          - type: tile
+            entity: sensor.xiao_c5_wi_fi_wave_motion_movement_score
+            name: Wave Activity Score
+            icon: mdi:pulse
+
+      - type: grid
+        cards:
+          - type: heading
+            heading: 5 GHz Backhaul & Spectrum Doctor (T3 + T9)
+            icon: mdi:wifi-check
+          - type: tile
+            entity: sensor.xiao_c5_rf_spectrum_doctor_channel_separation_advice
+            name: Dual-Band Spectrum Advice
+            icon: mdi:shield-check-outline
+            color: green
+          - type: tile
+            entity: sensor.xiao_c5_rf_spectrum_doctor_recommended_zigbee_channel
+            name: Best Zigbee Channel
+            icon: mdi:zigbee
+          - type: tile
+            entity: sensor.xiao_c5_rf_spectrum_doctor_recommended_thread_channel
+            name: Best Thread Channel
+            icon: mdi:transit-connection-variant
+          - type: entities
+            title: Room 5 GHz BLE Gateway Load
+            entities:
+              - entity: sensor.living_c5_ble_ble_adverts_per_second
+                name: Living Room C5 (5 GHz)
+              - entity: sensor.study_c5_ble_ble_adverts_per_second
+                name: Study C5 (5 GHz)
+              - entity: sensor.bedroom_c5_ble_ble_adverts_per_second
+                name: Bedroom C5 (5 GHz)
+              - entity: sensor.kitchen_c5_ble_ble_adverts_per_second
+                name: Kitchen C5 (5 GHz)
+
+      - type: grid
+        cards:
+          - type: heading
+            heading: Multi-Protocol Devices (Zigbee · Thread · 5G ESP-NOW)
+            icon: mdi:hubspot
+          - type: tile
+            entity: light.kitchen_matter_thread_light
+            name: Kitchen Matter/Thread Light (T2 / T4 / T7)
+            icon: mdi:lightbulb-on-outline
+            features:
+              - type: toggle
+          - type: tile
+            entity: sensor.bedroom_zigbee_temperature
+            name: Bedroom Zigbee Temp (T1 / T6)
+            icon: mdi:thermometer
+          - type: tile
+            entity: sensor.living_c5_ble_discovered_bthome_sensors
+            name: Living BTHome Sensors (T3)
+            icon: mdi:bluetooth
+          - type: tile
+            entity: sensor.xiao_c5_5g_esp_now_bridge_last_button_action
+            name: Last 5G ESP-NOW Button Event (T5)
+            icon: mdi:gesture-tap-button

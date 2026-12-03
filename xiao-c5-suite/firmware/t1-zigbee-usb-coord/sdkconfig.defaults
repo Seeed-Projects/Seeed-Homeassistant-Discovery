@@ -1,0 +1,37 @@
+# This file was generated using idf.py save-defconfig. It can be edited manually.
+# Espressif IoT Development Framework (ESP-IDF) 5.3.1 Project Minimal Configuration
+#
+# Target is intentionally NOT pinned here, so this single defconfig serves
+# every supported SoC (esp32c6 + esp32c5). Always select the target explicitly
+# with `idf.py set-target esp32c6|esp32c5` before the first build (the build
+# wrapper / CI does this).
+CONFIG_BOOTLOADER_LOG_LEVEL_NONE=y
+CONFIG_LOG_DEFAULT_LEVEL_NONE=y
+CONFIG_PARTITION_TABLE_CUSTOM=y
+CONFIG_NCP_BUS_MODE_USB=y
+CONFIG_ZB_ENABLED=y
+CONFIG_ESP_SYSTEM_PANIC_REBOOT_DELAY_SECONDS=10
+CONFIG_ESP_MAIN_TASK_STACK_SIZE=8192
+# BUILD-2 — console routing (intentional self-override; do NOT "simplify").
+# These four lines disable every console; the block further down then re-enables
+# UART0 as the primary console (CONFIG_ESP_CONSOLE_UART_DEFAULT). defconfig is
+# "last value wins", so the effective config is: primary console = UART0,
+# secondary console = NONE. The load-bearing line here is
+# CONFIG_ESP_CONSOLE_SECONDARY_NONE=y — it keeps the USB-Serial/JTAG OFF the
+# console so it stays exclusively the NCP transport; never drop it. Output is
+# silent anyway because CONFIG_LOG_DEFAULT_LEVEL_NONE is set above, so logs can
+# never corrupt the frame stream even on UART0.
+CONFIG_ESP_CONSOLE_NONE=y
+CONFIG_ESP_CONSOLE_UART_NONE=y
+CONFIG_ESP_CONSOLE_SECONDARY_NONE=y
+CONFIG_CONSOLE_UART_NONE=y
+CONFIG_FREERTOS_USE_TRACE_FACILITY=y
+CONFIG_FREERTOS_USE_STATS_FORMATTING_FUNCTIONS=y
+CONFIG_IDF_TARGET="esp32c5"
+CONFIG_ESPTOOLPY_FLASHSIZE_8MB=y
+CONFIG_ESPTOOLPY_FLASHSIZE="8MB"
+CONFIG_ESP_CONSOLE_NONE=n
+CONFIG_ESP_CONSOLE_UART_DEFAULT=y
+CONFIG_ESP_CONSOLE_UART_NUM=0
+CONFIG_ESP_CONSOLE_UART_BAUDRATE=115200
+CONFIG_BOOTLOADER_CONSOLE_UART_DEFAULT=y

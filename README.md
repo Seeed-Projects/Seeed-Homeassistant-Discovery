@@ -73,6 +73,9 @@ Click the button below to add this integration to your Home Assistant:
 | 🏷️ **Seeed Products** | XIAO Soil Moisture Sensor | ESP32-C6 |
 | 🏷️ **Seeed Products** | CameraStream | ESP32-S3 Sense |
 | 🏷️ **Seeed Products** | reTerminal E1001/E1002 | ESP32-S3 |
+| 🏠 **XIAO C5 Suite** | USB Zigbee 3.0 Coordinator / Thread Spinel RCP | XIAO ESP32-C5 |
+| 🏠 **XIAO C5 Suite** | 5G BLE Proxy / 5G Thread OTBR / 5G ESP-NOW Bridge | XIAO ESP32-C5 |
+| 🏠 **XIAO C5 Suite** | Zigbee Repeater / Thread Repeater / Wi-Fi Wave Motion / RF Doctor | XIAO ESP32-C5 |
 | 📶 **WiFi Universal** | WiFi Provisioning | C3/C5/C6/S3 |
 | 📶 **WiFi Universal** | Button Switch | C3/C5/C6/S3 |
 | 📶 **WiFi Universal** | LED Switch | C5/C6/S3 |
@@ -674,6 +677,12 @@ seeed-ha-discovery/
 │       │   └── XIAO_ESP32_Series_BluetoothProxy/    # BLE-MQTT Gateway (ESP32 series)
 │       ├── library.json
 │       └── library.properties
+├── xiao-c5-suite/                # XIAO ESP32-C5 9-role smart home firmware sources & HA blueprints
+│   ├── firmware/                 # T1..T9 pure ESP-IDF v6.1 dedicated role firmwares
+│   ├── components/               # c5_ha_idf (5 GHz Wi-Fi + Improv + Seeed HA protocol) & rf_survey (dual-band RF scan)
+│   ├── examples/                 # Companion 5 GHz ESP-NOW battery button sender
+│   ├── home-assistant/           # Room-follow automation blueprint & whole-home dashboard
+│   └── tools/build_and_sync.sh   # Build & sync script for docs/flasher/firmware/XIAO_ESP32C5_Suite/
 ├── hacs.json
 ├── docs/flasher/                 # Web firmware flasher
 └── README.md

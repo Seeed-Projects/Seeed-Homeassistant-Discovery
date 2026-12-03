@@ -83,11 +83,16 @@ ehthumbs.db
 Desktop.ini
 
 # =============================================================================
-# Arduino / PlatformIO
+# Arduino / PlatformIO / ESPHome / ESP-IDF
 # =============================================================================
 .pio/
 .pioenvs/
 .piolibdeps/
+.esphome/
+**/.esphome/
+**/managed_components/
+**/sdkconfig
+**/sdkconfig.old
 .vscode/
 *.elf
 *.bin

@@ -114,6 +114,7 @@
         }
         
         .section-seeed .section-icon { background: var(--accent-orange-dim); }
+        .section-c5-suite .section-icon { background: var(--accent-green-dim); }
         .section-universal .section-icon { background: var(--accent-purple-dim); }
         .section-wifi .section-icon { background: var(--accent-blue-dim); }
         .section-ble .section-icon { background: var(--accent-green-dim); }
@@ -124,9 +125,102 @@
         }
         
         .section-seeed .section-title { color: var(--accent-orange); }
+        .section-c5-suite .section-title { color: var(--accent-green); }
         .section-universal .section-title { color: var(--accent-purple); }
         .section-wifi .section-title { color: var(--accent-blue); }
         .section-ble .section-title { color: var(--accent-green); }
+        
+        .c5-filter-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            margin-bottom: 1.25rem;
+        }
+        
+        .c5-filter-btn {
+            padding: 0.4rem 0.9rem;
+            border-radius: 999px;
+            border: 1px solid var(--border-color);
+            background: var(--bg-secondary);
+            color: var(--text-secondary);
+            font-family: inherit;
+            font-size: 0.82rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+        
+        .c5-filter-btn:hover, .c5-filter-btn.active {
+            background: var(--accent-green-dim);
+            border-color: var(--accent-green);
+            color: var(--accent-green);
+        }
+        
+        .c5-role-badge {
+            position: absolute;
+            top: 1rem;
+            right: 1rem;
+            background: var(--accent-green-dim);
+            color: var(--accent-green);
+            padding: 0.22rem 0.55rem;
+            border-radius: 6px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            font-family: 'JetBrains Mono', monospace;
+        }
+        
+        .card-drawer {
+            margin-top: 0.85rem;
+            border-top: 1px solid var(--border-color);
+            padding-top: 0.75rem;
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+        }
+        
+        .card-drawer summary {
+            cursor: pointer;
+            color: var(--accent-blue);
+            font-weight: 500;
+            user-select: none;
+        }
+        
+        .drawer-code {
+            position: relative;
+            background: var(--bg-primary);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 0.65rem;
+            margin-top: 0.5rem;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.73rem;
+            line-height: 1.45;
+            white-space: pre-wrap;
+            color: var(--text-primary);
+        }
+        
+        .mini-action-btn {
+            margin-top: 0.5rem;
+            padding: 0.4rem 0.75rem;
+            border-radius: 6px;
+            border: 1px solid var(--accent-blue);
+            background: var(--accent-blue-dim);
+            color: var(--accent-blue);
+            font-family: inherit;
+            font-size: 0.75rem;
+            font-weight: 600;
+            cursor: pointer;
+        }
+        
+        .tlv-input {
+            width: 100%;
+            margin-top: 0.5rem;
+            padding: 0.45rem 0.6rem;
+            border-radius: 6px;
+            border: 1px solid var(--border-color);
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.73rem;
+        }
         
         .card-chip.ble {
             background: var(--accent-green-dim);
@@ -574,6 +668,310 @@
                 </div>
             </div>
         </section>
+
+        <!-- XIAO ESP32-C5 Smart Home Firmware Suite (9 Dedicated Roles) -->
+        <section id="xiao-c5-suite" class="section section-c5-suite">
+            <div class="section-header">
+                <div class="section-icon">🏠</div>
+                <h2 class="section-title" data-en="XIAO ESP32-C5 Smart Home Suite (9 Dedicated Roles)" data-zh="XIAO ESP32-C5 智能家居专机固件库（9 款角色按需选刷）">XIAO ESP32-C5 Smart Home Suite (9 Dedicated Roles)</h2>
+                <div class="section-hint"><strong>🎯</strong> <span data-en="Pure ESP-IDF v6.1 · Seeed HA Discovery + Z2M + Thread · 1 Board = 1 Role" data-zh="纯 ESP-IDF v6.1 构建 · 直连本仓 Seeed HA Discovery 集成 · 1 块 C5 运行 1 款固件">Pure ESP-IDF v6.1 · Seeed HA Discovery + Z2M + Thread · 1 Board = 1 Role</span> · <a href="https://github.com/Seeed-Projects/Seeed-Homeassistant-Discovery/tree/main/xiao-c5-suite" target="_blank" style="color: var(--accent-green); text-decoration: underline;" data-en="Source &amp; Guides" data-zh="源码与指南">Source &amp; Guides</a></div>
+            </div>
+
+            <div class="c5-filter-bar">
+                <button class="c5-filter-btn active" onclick="filterC5Suite('all', this)" data-en="All Roles (9)" data-zh="全部角色 (9)">All Roles (9)</button>
+                <button class="c5-filter-btn" onclick="filterC5Suite('usb', this)" data-en="🔌 Host USB Sticks (2)" data-zh="🔌 插主机 USB 接收棒 (2)">🔌 Host USB Sticks (2)</button>
+                <button class="c5-filter-btn" onclick="filterC5Suite('bridge5g', this)" data-en="🚀 5 GHz Wireless Bridges (3)" data-zh="🚀 5G 无线跨协议网桥 (3)">🚀 5 GHz Wireless Bridges (3)</button>
+                <button class="c5-filter-btn" onclick="filterC5Suite('repeater', this)" data-en="🧱 Wall Signal Repeaters (2)" data-zh="🧱 穿墙信号放大器 (2)">🧱 Wall Signal Repeaters (2)</button>
+                <button class="c5-filter-btn" onclick="filterC5Suite('sensing', this)" data-en="🪄 Wave Sensing &amp; RF Doctor (2)" data-zh="🪄 波纹感知与频谱体检 (2)">🪄 Wave Sensing &amp; RF Doctor (2)</button>
+            </div>
+
+            <div class="firmware-grid" id="c5-suite-grid">
+                <!-- T1: USB Zigbee 3.0 Coordinator -->
+                <div class="firmware-card" data-c5-group="usb">
+                    <div class="c5-role-badge">T1 · USB Stick</div>
+                    <div class="card-header">
+                        <div class="card-icon">🐝</div>
+                        <div>
+                            <div class="card-title" data-en="USB Zigbee 3.0 Coordinator" data-zh="USB Zigbee 3.0 总接收棒">USB Zigbee 3.0 Coordinator</div>
+                            <div class="card-chips">
+                                <span class="card-chip seeed">XIAO ESP32-C5</span>
+                                <span class="card-chip">Zigbee2MQTT</span>
+                            </div>
+                        </div>
+                    </div>
+                    <p class="card-description" data-en="Plug directly into your Home Assistant host USB port. Runs ZBOSS NCP (+20 dBm, up to 200 nodes, NVRAM backup) with zero external wiring." data-zh="直接插在 Home Assistant 主机 USB 口上。运行 ZBOSS NCP 协调器（+20 dBm 发射功率、支持 200 子设备与断电恢复），省去单独购买专用协调器。">
+                        Plug directly into your Home Assistant host USB port. Runs ZBOSS NCP (+20 dBm, up to 200 nodes, NVRAM backup) with zero external wiring.
+                    </p>
+                    <div class="card-features">
+                        <span class="feature-tag">+20 dBm</span>
+                        <span class="feature-tag">200 Nodes</span>
+                        <span class="feature-tag" data-en="Plug into HA USB" data-zh="直插 HA 主机">Plug into HA USB</span>
+                    </div>
+                    <esp-web-install-button manifest="./firmware/XIAO_ESP32C5_Suite/T1_Zigbee_USB_Coord/manifest.json">
+                        <button slot="activate" data-en="Install Firmware" data-zh="安装固件">Install Firmware</button>
+                    </esp-web-install-button>
+                    <div class="unsupported" data-en="Browser not supported" data-zh="浏览器不支持">Browser not supported</div>
+                    <details class="card-drawer">
+                        <summary data-en="📋 Post-flash Zigbee2MQTT YAML Config" data-zh="📋 刷后一键复制 Zigbee2MQTT 配置">📋 Post-flash Zigbee2MQTT YAML Config</summary>
+                        <div class="drawer-code" id="z2m-yaml-snippet">serial:
+  port: /dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_XXXXXX-if00
+  adapter: zboss
+  baudrate: 500000
+  rtscts: false
+advanced:
+  channel: 20
+  transmit_power: 20</div>
+                        <button class="mini-action-btn" onclick="copyTextById('z2m-yaml-snippet', this)" data-en="Copy YAML" data-zh="复制配置">Copy YAML</button>
+                    </details>
+                </div>
+
+                <!-- T2: USB Thread Spinel RCP -->
+                <div class="firmware-card" data-c5-group="usb">
+                    <div class="c5-role-badge">T2 · USB Stick</div>
+                    <div class="card-header">
+                        <div class="card-icon">🧵</div>
+                        <div>
+                            <div class="card-title" data-en="USB Thread Border Stick (RCP)" data-zh="USB Thread 边界接收棒">USB Thread Border Stick (RCP)</div>
+                            <div class="card-chips">
+                                <span class="card-chip seeed">XIAO ESP32-C5</span>
+                                <span class="card-chip">HA Official OTBR</span>
+                            </div>
+                        </div>
+                    </div>
+                    <p class="card-description" data-en="Plug into your HA host USB port as an OpenThread Spinel Radio Co-Processor. Pair Matter-over-Thread bulbs, plugs, and locks natively." data-zh="直插 HA 主机 USB 口作为官方 OpenThread 无线协处理器。配合 HA 内置插件稳定接入全屋 Matter over Thread 灯具、插座与门锁。">
+                        Plug into your HA host USB port as an OpenThread Spinel Radio Co-Processor. Pair Matter-over-Thread bulbs, plugs, and locks natively.
+                    </p>
+                    <div class="card-features">
+                        <span class="feature-tag">Matter over Thread</span>
+                        <span class="feature-tag">Spinel USB</span>
+                        <span class="feature-tag" data-en="Plug into HA USB" data-zh="直插 HA 主机">Plug into HA USB</span>
+                    </div>
+                    <esp-web-install-button manifest="./firmware/XIAO_ESP32C5_Suite/T2_Thread_USB_RCP/manifest.json">
+                        <button slot="activate" data-en="Install Firmware" data-zh="安装固件">Install Firmware</button>
+                    </esp-web-install-button>
+                    <div class="unsupported" data-en="Browser not supported" data-zh="浏览器不支持">Browser not supported</div>
+                    <details class="card-drawer">
+                        <summary data-en="📋 HA OpenThread Add-on Setup" data-zh="📋 HA 官方插件绑定步骤">📋 HA OpenThread Add-on Setup</summary>
+                        <div class="drawer-code" data-en="1. Install 'OpenThread Border Router' Add-on in HA
+2. Select /dev/serial/by-id/usb-Espressif_USB_JTAG_...
+3. Baudrate: 460800 · Hardware flow control: OFF
+4. Recommended channel: CH 25 (clean separation from Zigbee CH 20)" data-zh="1. 在 HA 加载项商店安装「OpenThread Border Router」
+2. 串口选择 /dev/serial/by-id/usb-Espressif_USB_JTAG_...
+3. 波特率选 460800，关闭硬件流控
+4. 推荐信道选 CH 25（与 Zigbee CH 20 完美错频）">1. Install 'OpenThread Border Router' Add-on in HA
+2. Select /dev/serial/by-id/usb-Espressif_USB_JTAG_...
+3. Baudrate: 460800 · Hardware flow control: OFF
+4. Recommended channel: CH 25 (clean separation from Zigbee CH 20)</div>
+                    </details>
+                </div>
+
+                <!-- T3: 5G BLE Proxy & Room Presence -->
+                <div class="firmware-card" data-c5-group="bridge5g">
+                    <div class="c5-role-badge">T3 · 5G Wi-Fi</div>
+                    <div class="card-header">
+                        <div class="card-icon">📡</div>
+                        <div>
+                            <div class="card-title" data-en="5 GHz BLE Proxy &amp; Room Node" data-zh="5G 蓝牙代理与房间定位器">5 GHz BLE Proxy &amp; Room Node</div>
+                            <div class="card-chips">
+                                <span class="card-chip seeed">XIAO ESP32-C5</span>
+                                <span class="card-chip ble">BTHome + Seeed HA</span>
+                            </div>
+                        </div>
+                    </div>
+                    <p class="card-description" data-en="50% duty-cycle 2.4 GHz BLE scanner + 3 active GATT slots with dedicated 5 GHz Wi-Fi backhaul. Place 1 per room for room-level presence lighting." data-zh="2.4G 高占空比扫描蓝牙温湿度计与手机手表信标，走独立 5G Wi-Fi 高速回传 HA。每房间插 1 块即可实现「人到灯亮、人走灯灭」。">
+                        50% duty-cycle 2.4 GHz BLE scanner + 3 active GATT slots with dedicated 5 GHz Wi-Fi backhaul. Place 1 per room for room-level presence lighting.
+                    </p>
+                    <div class="card-features">
+                        <span class="feature-tag">5 GHz Backhaul</span>
+                        <span class="feature-tag" data-en="Room Presence" data-zh="房间级定位">Room Presence</span>
+                        <span class="feature-tag" data-en="Web Wi-Fi Setup" data-zh="刷完弹窗配网">Web Wi-Fi Setup</span>
+                    </div>
+                    <esp-web-install-button manifest="./firmware/XIAO_ESP32C5_Suite/T3_BLE_5G_Proxy/manifest.json">
+                        <button slot="activate" data-en="Install &amp; Configure 5G Wi-Fi" data-zh="安装并配置 5G Wi-Fi">Install &amp; Configure 5G Wi-Fi</button>
+                    </esp-web-install-button>
+                    <div class="unsupported" data-en="Browser not supported" data-zh="浏览器不支持">Browser not supported</div>
+                </div>
+
+                <!-- T4: 5G Wireless Thread Border Router -->
+                <div class="firmware-card" data-c5-group="bridge5g">
+                    <div class="c5-role-badge">T4 · 5G Wi-Fi</div>
+                    <div class="card-header">
+                        <div class="card-icon">🌐</div>
+                        <div>
+                            <div class="card-title" data-en="5 GHz Wireless Thread Border Router" data-zh="5G 无线 Thread 边界路由器">5 GHz Wireless Thread Border Router</div>
+                            <div class="card-chips">
+                                <span class="card-chip seeed">XIAO ESP32-C5</span>
+                                <span class="card-chip ble">ESP-IDF OTBR</span>
+                            </div>
+                        </div>
+                    </div>
+                    <p class="card-description" data-en="Single-chip OpenThread Border Router using 5 GHz IPv6 Wi-Fi backhaul. Ideal when your HA server is tucked inside a metal cabinet or VM." data-zh="单芯片无线 Thread 边界路由器，通过 5G Wi-Fi IPv6 回传，无需占用 HA 主机 USB 口，插在客厅任意充电头上即可桥接 Thread 设备。">
+                        Single-chip OpenThread Border Router using 5 GHz IPv6 Wi-Fi backhaul. Ideal when your HA server is tucked inside a metal cabinet or VM.
+                    </p>
+                    <div class="card-features">
+                        <span class="feature-tag">5 GHz IPv6</span>
+                        <span class="feature-tag">Single-SoC OTBR</span>
+                        <span class="feature-tag" data-en="Runtime TLV Join" data-zh="网页动态入网">Runtime TLV Join</span>
+                    </div>
+                    <esp-web-install-button manifest="./firmware/XIAO_ESP32C5_Suite/T4_Thread_5G_OTBR/manifest.json">
+                        <button slot="activate" data-en="Install &amp; Configure 5G Wi-Fi" data-zh="安装并配置 5G Wi-Fi">Install &amp; Configure 5G Wi-Fi</button>
+                    </esp-web-install-button>
+                    <div class="unsupported" data-en="Browser not supported" data-zh="浏览器不支持">Browser not supported</div>
+                </div>
+
+                <!-- T5: 5G ESP-NOW Instant Bridge -->
+                <div class="firmware-card" data-c5-group="bridge5g">
+                    <div class="c5-role-badge">T5 · 5G Wi-Fi</div>
+                    <div class="card-header">
+                        <div class="card-icon">⚡</div>
+                        <div>
+                            <div class="card-title" data-en="5 GHz ESP-NOW Instant Bridge" data-zh="5G ESP-NOW 极速无线接收桥">5 GHz ESP-NOW Instant Bridge</div>
+                            <div class="card-chips">
+                                <span class="card-chip seeed">XIAO ESP32-C5</span>
+                                <span class="card-chip ble">Seeed HA Instant</span>
+                            </div>
+                        </div>
+                    </div>
+                    <p class="card-description" data-en="Receives zero-pairing battery ESP-NOW v2 buttons and sensors on your 5 GHz channel and fires instant Home Assistant events (&lt;15 ms)." data-zh="在同频 5G 信道接收超省电免配对无线按钮与自制小传感器报文，毫秒级触发 Home Assistant 自动化事件。">
+                        Receives zero-pairing battery ESP-NOW v2 buttons and sensors on your 5 GHz channel and fires instant Home Assistant events (&lt;15 ms).
+                    </p>
+                    <div class="card-features">
+                        <span class="feature-tag">ESP-NOW v2</span>
+                        <span class="feature-tag">&lt;15 ms Trigger</span>
+                        <span class="feature-tag" data-en="Zero MAC Pairing" data-zh="免登记 MAC">Zero MAC Pairing</span>
+                    </div>
+                    <esp-web-install-button manifest="./firmware/XIAO_ESP32C5_Suite/T5_ESPNOW_5G_Bridge/manifest.json">
+                        <button slot="activate" data-en="Install &amp; Configure 5G Wi-Fi" data-zh="安装并配置 5G Wi-Fi">Install &amp; Configure 5G Wi-Fi</button>
+                    </esp-web-install-button>
+                    <div class="unsupported" data-en="Browser not supported" data-zh="浏览器不支持">Browser not supported</div>
+                </div>
+
+                <!-- T6: Zigbee 3.0 Wall Repeater -->
+                <div class="firmware-card" data-c5-group="repeater">
+                    <div class="c5-role-badge">T6 · Repeater</div>
+                    <div class="card-header">
+                        <div class="card-icon">📶</div>
+                        <div>
+                            <div class="card-title" data-en="Zigbee 3.0 Wall Signal Repeater" data-zh="Zigbee 3.0 穿墙信号放大器">Zigbee 3.0 Wall Signal Repeater</div>
+                            <div class="card-chips">
+                                <span class="card-chip seeed">XIAO ESP32-C5</span>
+                                <span class="card-chip">Z2M / ZHA Router</span>
+                            </div>
+                        </div>
+                    </div>
+                    <p class="card-description" data-en="Pure 802.15.4 +20 dBm mains router. Plug into any hallway USB charger and click 'Permit Join' in Z2M/ZHA to extend coverage past concrete walls." data-zh="纯 802.15.4（+20 dBm）常电中继节点。插在走廊充电头上，在 Z2M 或 ZHA 点一下「允许入网」3 秒自动接入，专治远端门磁掉线。">
+                        Pure 802.15.4 +20 dBm mains router. Plug into any hallway USB charger and click 'Permit Join' in Z2M/ZHA to extend coverage past concrete walls.
+                    </p>
+                    <div class="card-features">
+                        <span class="feature-tag">+20 dBm Router</span>
+                        <span class="feature-tag" data-en="No Wi-Fi Needed" data-zh="无需配 Wi-Fi">No Wi-Fi Needed</span>
+                        <span class="feature-tag" data-en="LQI Map Visible" data-zh="显示拓扑信号">LQI Map Visible</span>
+                    </div>
+                    <esp-web-install-button manifest="./firmware/XIAO_ESP32C5_Suite/T6_Zigbee_Repeater/manifest.json">
+                        <button slot="activate" data-en="Install Firmware" data-zh="安装固件">Install Firmware</button>
+                    </esp-web-install-button>
+                    <div class="unsupported" data-en="Browser not supported" data-zh="浏览器不支持">Browser not supported</div>
+                    <details class="card-drawer">
+                        <summary data-en="🔗 3-Second Pairing &amp; Reset Guide" data-zh="🔗 3 秒配对入网与重置说明">🔗 3-Second Pairing &amp; Reset Guide</summary>
+                        <div class="drawer-code" data-en="1. After flashing, yellow LED blinks at 2 Hz (searching)
+2. Click 'Permit Join' in Zigbee2MQTT or ZHA -> joins in 3s (LED solid ON)
+3. Hold BOOT button for 5s anytime to reset and re-pair" data-zh="1. 刷入后黄灯慢闪，代表正在寻找 Zigbee 网络
+2. 在 Zigbee2MQTT 或 ZHA 点击「允许入网」，3 秒即自动连上（黄灯常亮）
+3. 如需换网，按住板上 BOOT 键满 5 秒即可清空重配">1. After flashing, yellow LED blinks at 2 Hz (searching)
+2. Click 'Permit Join' in Zigbee2MQTT or ZHA -> joins in 3s (LED solid ON)
+3. Hold BOOT button for 5s anytime to reset and re-pair</div>
+                    </details>
+                </div>
+
+                <!-- T7: Thread Wall Signal Repeater -->
+                <div class="firmware-card" data-c5-group="repeater">
+                    <div class="c5-role-badge">T7 · Repeater</div>
+                    <div class="card-header">
+                        <div class="card-icon">🔗</div>
+                        <div>
+                            <div class="card-title" data-en="Thread Mesh Signal Repeater" data-zh="Thread 穿墙信号放大器">Thread Mesh Signal Repeater</div>
+                            <div class="card-chips">
+                                <span class="card-chip seeed">XIAO ESP32-C5</span>
+                                <span class="card-chip">FTD Router +20 dBm</span>
+                            </div>
+                        </div>
+                    </div>
+                    <p class="card-description" data-en="Dedicated +20 dBm Full Thread Device (FTD) mesh extender with Thread SRP auto-discovery in Home Assistant. Provision TLV right over USB below." data-zh="专职 +20 dBm 常电 Thread 路由放大器，入网后在 HA 自动发现并显示角色与信号状态，专门消除远端房间 Matter over Thread 死角。">
+                        Dedicated +20 dBm Full Thread Device (FTD) mesh extender with Thread SRP auto-discovery in Home Assistant. Provision TLV right over USB below.
+                    </p>
+                    <div class="card-features">
+                        <span class="feature-tag">+20 dBm FTD</span>
+                        <span class="feature-tag" data-en="USB 1-Click TLV" data-zh="网页一键写凭据">USB 1-Click TLV</span>
+                        <span class="feature-tag">SRP Auto-Discovery</span>
+                    </div>
+                    <esp-web-install-button manifest="./firmware/XIAO_ESP32C5_Suite/T7_Thread_Repeater/manifest.json">
+                        <button slot="activate" data-en="Install Firmware" data-zh="安装固件">Install Firmware</button>
+                    </esp-web-install-button>
+                    <div class="unsupported" data-en="Browser not supported" data-zh="浏览器不支持">Browser not supported</div>
+                    <details class="card-drawer">
+                        <summary data-en="🔑 1-Click Join HA Thread Network (USB)" data-zh="🔑 刷后一键写入家庭 Thread 网络凭据">🔑 1-Click Join HA Thread Network (USB)</summary>
+                        <div style="margin-top:0.4rem;" data-en="Copy Active Dataset TLV from HA (Settings -> Thread -> Preferred Network -> ⓘ) and click Write:" data-zh="在 HA「设置 → 设备与服务 → Thread → 首选网络点 ⓘ」复制 TLV 字符串粘贴到下方：">Copy Active Dataset TLV from HA (Settings -> Thread -> Preferred Network -> ⓘ) and click Write:</div>
+                        <input id="t7-tlv-input" class="tlv-input" type="text" placeholder="0e080000000000010000..." />
+                        <button class="mini-action-btn" onclick="provisionT7ThreadTlv(this)" data-en="Write TLV to C5 via USB" data-zh="通过 USB 写入凭据并重启入网">Write TLV to C5 via USB</button>
+                        <div id="t7-tlv-status" style="margin-top:0.35rem;font-size:0.75rem;"></div>
+                    </details>
+                </div>
+
+                <!-- T8: Sensorless Wi-Fi Wave Motion -->
+                <div class="firmware-card" data-c5-group="sensing">
+                    <div class="c5-role-badge">T8 · Zero Sensor</div>
+                    <div class="card-header">
+                        <div class="card-icon">〰️</div>
+                        <div>
+                            <div class="card-title" data-en="Sensorless Wi-Fi Wave Motion" data-zh="免传感器 Wi-Fi 波纹走动检测器">Sensorless Wi-Fi Wave Motion</div>
+                            <div class="card-chips">
+                                <span class="card-chip seeed">XIAO ESP32-C5</span>
+                                <span class="card-chip ble">ESP-IDF Wi-Fi 6 CSI</span>
+                            </div>
+                        </div>
+                    </div>
+                    <p class="card-description" data-en="Detects room walking &amp; movement using pure Wi-Fi Channel State Information (CSI) reflections — no PIR or radar module needed." data-zh="无需外接红外或雷达模块，光靠一块裸板捕捉人体走动对室内 Wi-Fi 无线电波的扰动，直接在 HA 生成房间活动传感器与灵敏度滑块。">
+                        Detects room walking &amp; movement using pure Wi-Fi Channel State Information (CSI) reflections — no PIR or radar module needed.
+                    </p>
+                    <div class="card-features">
+                        <span class="feature-tag" data-en="Zero Extra Parts" data-zh="零外接硬件">Zero Extra Parts</span>
+                        <span class="feature-tag">Wi-Fi 6 CSI</span>
+                        <span class="feature-tag" data-en="Web Wi-Fi Setup" data-zh="刷完弹窗配网">Web Wi-Fi Setup</span>
+                    </div>
+                    <esp-web-install-button manifest="./firmware/XIAO_ESP32C5_Suite/T8_WiFi_CSI_Motion/manifest.json">
+                        <button slot="activate" data-en="Install &amp; Configure 5G Wi-Fi" data-zh="安装并配置 5G Wi-Fi">Install &amp; Configure 5G Wi-Fi</button>
+                    </esp-web-install-button>
+                    <div class="unsupported" data-en="Browser not supported" data-zh="浏览器不支持">Browser not supported</div>
+                </div>
+
+                <!-- T9: Dual-Band RF Spectrum Doctor -->
+                <div class="firmware-card" data-c5-group="sensing">
+                    <div class="c5-role-badge">T9 · RF Doctor</div>
+                    <div class="card-header">
+                        <div class="card-icon">🩺</div>
+                        <div>
+                            <div class="card-title" data-en="Dual-Band RF Spectrum Doctor" data-zh="全屋 2.4G / 5G 无线频谱体检仪">Dual-Band RF Spectrum Doctor</div>
+                            <div class="card-chips">
+                                <span class="card-chip seeed">XIAO ESP32-C5</span>
+                                <span class="card-chip ble">Channel Advisor</span>
+                            </div>
+                        </div>
+                    </div>
+                    <p class="card-description" data-en="Continuously audits 2.4 GHz &amp; 5 GHz channel congestion, neighboring APs, and recommends the cleanest non-overlapping Zigbee &amp; Thread channels in HA." data-zh="定时巡检全屋 2.4G 与 5G 所有信道的邻网拥堵度，在 HA 内直接算出互不打架的最佳 Zigbee 与 Thread 推荐信道。">
+                        Continuously audits 2.4 GHz &amp; 5 GHz channel congestion, neighboring APs, and recommends the cleanest non-overlapping Zigbee &amp; Thread channels in HA.
+                    </p>
+                    <div class="card-features">
+                        <span class="feature-tag">2.4G + 5G Audit</span>
+                        <span class="feature-tag" data-en="Zigbee/Thread Advisor" data-zh="自动推荐信道">Zigbee/Thread Advisor</span>
+                        <span class="feature-tag" data-en="Web Wi-Fi Setup" data-zh="刷完弹窗配网">Web Wi-Fi Setup</span>
+                    </div>
+                    <esp-web-install-button manifest="./firmware/XIAO_ESP32C5_Suite/T9_RF_Spectrum_Doctor/manifest.json">
+                        <button slot="activate" data-en="Install &amp; Configure 5G Wi-Fi" data-zh="安装并配置 5G Wi-Fi">Install &amp; Configure 5G Wi-Fi</button>
+                    </esp-web-install-button>
+                    <div class="unsupported" data-en="Browser not supported" data-zh="浏览器不支持">Browser not supported</div>
+                </div>
+            </div>
+        </section>
         
         <!-- WiFi Universal Firmware -->
         <section class="section section-wifi">
@@ -793,6 +1191,70 @@
             localStorage.setItem('preferred-lang', lang);
         }
         
+        function filterC5Suite(group, btn) {
+            document.querySelectorAll('.c5-filter-btn').forEach(b => b.classList.toggle('active', b === btn));
+            document.querySelectorAll('#c5-suite-grid .firmware-card').forEach(card => {
+                card.style.display = (group === 'all' || card.dataset.c5Group === group) ? '' : 'none';
+            });
+        }
+
+        async function copyTextById(id, btn) {
+            const text = document.getElementById(id)?.innerText || '';
+            await navigator.clipboard.writeText(text);
+            const prev = btn.textContent;
+            btn.textContent = currentLang === 'zh' ? '✓ 已复制' : '✓ Copied';
+            setTimeout(() => { btn.textContent = prev; }, 1800);
+        }
+
+        async function provisionT7ThreadTlv(btn) {
+            const statusEl = document.getElementById('t7-tlv-status');
+            const hex = (document.getElementById('t7-tlv-input')?.value || '').trim();
+            if (!hex || hex.length < 20) {
+                statusEl.style.color = '#ffb454';
+                statusEl.textContent = currentLang === 'zh' ? '请先粘贴有效的 Thread TLV 十六进制字符串' : 'Please paste a valid Thread TLV hex string first';
+                return;
+            }
+            if (!('serial' in navigator)) {
+                statusEl.style.color = '#ff6b6b';
+                statusEl.textContent = currentLang === 'zh' ? '当前浏览器不支持 Web Serial' : 'Web Serial is not supported in this browser';
+                return;
+            }
+            let port;
+            try {
+                port = await navigator.serial.requestPort();
+                await port.open({ baudRate: 115200 });
+                const writer = port.writable.getWriter();
+                await writer.write(new TextEncoder().encode('TLV:' + hex + '\r\n'));
+                writer.releaseLock();
+
+                statusEl.style.color = '#39bae6';
+                statusEl.textContent = currentLang === 'zh' ? '正在校验并写入片上存储...' : 'Validating and saving to NVS...';
+
+                const reader = port.readable.getReader();
+                let buf = '';
+                const deadline = Date.now() + 4000;
+                while (Date.now() < deadline) {
+                    const { value, done } = await Promise.race([
+                        reader.read(),
+                        new Promise(r => setTimeout(() => r({ value: null, done: true }), 1200))
+                    ]);
+                    if (value) buf += new TextDecoder().decode(value);
+                    if (buf.includes('"ok":true')) {
+                        statusEl.style.color = '#3dd68c';
+                        statusEl.textContent = currentLang === 'zh' ? '✅ 写入成功！设备正在重启并加入家庭 Thread 网络' : '✅ Saved! Rebooting into your Home Assistant Thread mesh';
+                        break;
+                    }
+                    if (buf.includes('"ok":false') || done) break;
+                }
+                reader.releaseLock();
+                await port.close();
+            } catch (err) {
+                statusEl.style.color = '#ff6b6b';
+                statusEl.textContent = (currentLang === 'zh' ? '串口操作失败：' : 'Serial error: ') + err.message;
+                if (port) { try { await port.close(); } catch (_) {} }
+            }
+        }
+
         document.addEventListener('DOMContentLoaded', () => {
             const savedLang = localStorage.getItem('preferred-lang');
             if (savedLang) {

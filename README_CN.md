@@ -73,6 +73,9 @@
 | 🏷️ **Seeed 产品** | 土壤湿度传感器 | ESP32-C6 |
 | 🏷️ **Seeed 产品** | 摄像头推流 | ESP32-S3 Sense |
 | 🏷️ **Seeed 产品** | reTerminal E1001/E1002 | ESP32-S3 |
+| 🏠 **XIAO C5 专机库** | USB Zigbee 3.0 总接收棒 / USB Thread 边界接收棒 | XIAO ESP32-C5 |
+| 🏠 **XIAO C5 专机库** | 5G 蓝牙代理定位 / 5G 无线 Thread 路由 / 5G ESP-NOW 接收桥 | XIAO ESP32-C5 |
+| 🏠 **XIAO C5 专机库** | Zigbee 穿墙放大器 / Thread 穿墙放大器 / Wi-Fi 波纹走动检测 / 频谱体检仪 | XIAO ESP32-C5 |
 | 📶 **WiFi 通用** | WiFi 配网 | C3/C5/C6/S3 |
 | 📶 **WiFi 通用** | 按钮开关 | C3/C5/C6/S3 |
 | 📶 **WiFi 通用** | LED 开关 | C5/C6/S3 |
@@ -674,6 +677,12 @@ seeed-ha-discovery/
 │       │   └── XIAO_ESP32_Series_BluetoothProxy/    # BLE-MQTT 网关 (ESP32 系列)
 │       ├── library.json
 │       └── library.properties
+├── xiao-c5-suite/                # XIAO ESP32-C5 智能家居 9 款专机固件源码、组件与 HA 蓝图
+│   ├── firmware/                 # T1..T9 九款纯 ESP-IDF v6.1 独立角色工程
+│   ├── components/               # c5_ha_idf（5G 联网 + Improv 配网 + Seeed HA 协议）与 rf_survey（双频频谱体检）
+│   ├── examples/                 # 配套 5G ESP-NOW 电池按钮发送端
+│   ├── home-assistant/           # 「灯随人动」自动化蓝图与全屋多协议仪表盘
+│   └── tools/build_and_sync.sh   # 一键编译并同步至 docs/flasher/firmware/XIAO_ESP32C5_Suite/
 ├── hacs.json
 ├── docs/flasher/                 # 网页固件烧录器
 └── README.md

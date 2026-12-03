@@ -1,0 +1,111 @@
+blueprint:
+  name: "XIAO ESP32-C5 Room-Follow Light (BLE Presence + Wi-Fi Wave Motion)"
+  description: >
+    Turns on a room's primary light when the tracked person's room presence enters the
+    target room or a XIAO ESP32-C5 T8 Wi-Fi Wave Motion sensor (Seeed HA Discovery,
+    state 1 = motion) in that room triggers. Turns the light off only after the person
+    has left the room AND no wave motion has occurred for the configured hold duration.
+  domain: automation
+  input:
+    presence_sensor:
+      name: Room Presence Sensor
+      description: >
+        Sensor whose state is the tracked person's current room name, e.g. a template
+        sensor that picks the T3 node whose "Nearest Beacon MAC" matches the phone and
+        reports the strongest "Nearest Beacon RSSI".
+      selector:
+        entity:
+          domain: sensor
+    room_name:
+      name: Target Room Name
+      description: Exact room state reported by the presence sensor (e.g., 书房 or Study).
+      selector:
+        text: {}
+    csi_motion_sensor:
+      name: Wi-Fi Wave Motion Sensor (Optional · T8)
+      description: >
+        Optional T8 "Wi-Fi Motion" sensor(s) in the same room (state 1 or on = motion),
+        catching phone-free entry and holding the light on while someone moves.
+      default: []
+      selector:
+        entity:
+          domain:
+            - sensor
+            - binary_sensor
+          multiple: true
+    target_light:
+      name: Room Light or Switch
+      description: Light or switch entities to control in this room.
+      selector:
+        target:
+          entity:
+            - domain: light
+            - domain: switch
+    turn_off_delay:
+      name: Vacant Hold Duration (Seconds)
+      description: Keep light on for this many seconds after leaving the room before turning off.
+      default: 60
+      selector:
+        number:
+          min: 10
+          max: 600
+          unit_of_measurement: s
+
+mode: restart
+max_exceeded: silent
+
+trigger_variables:
+  csi_entities: !input csi_motion_sensor
+
+variables:
+  csi_entities: !input csi_motion_sensor
+  target_room: !input room_name
+  presence_entity: !input presence_sensor
+  active_states: ["on", "1", "1.0"]
+
+trigger:
+  - platform: state
+    entity_id: !input presence_sensor
+    to: !input room_name
+    id: enter_ble
+  - platform: template
+    value_template: >
+      {{ csi_entities | select('is_state', ['on', '1', '1.0']) | list | count > 0 }}
+    id: enter_csi
+  - platform: state
+    entity_id: !input presence_sensor
+    from: !input room_name
+    for:
+      seconds: !input turn_off_delay
+    id: leave_ble
+  - platform: template
+    value_template: >
+      {{ csi_entities | count > 0 and
+         csi_entities | select('is_state', ['on', '1', '1.0']) | list | count == 0 }}
+    for:
+      seconds: !input turn_off_delay
+    id: clear_csi
+
+action:
+  - choose:
+      - conditions:
+          - condition: trigger
+            id:
+              - enter_ble
+              - enter_csi
+        sequence:
+          - service: homeassistant.turn_on
+            target: !input target_light
+      - conditions:
+          - condition: trigger
+            id:
+              - leave_ble
+              - clear_csi
+          - condition: template
+            value_template: "{{ states(presence_entity) != target_room }}"
+          - condition: template
+            value_template: >
+              {{ csi_entities | select('is_state', active_states) | list | count == 0 }}
+        sequence:
+          - service: homeassistant.turn_off
+            target: !input target_light
