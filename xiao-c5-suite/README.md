@@ -81,9 +81,9 @@ If you plan to use any of the six 5 GHz Wi‑Fi tools (**T1, T3, T4, T5, T8, T9*
   1. **Flash & join 5 GHz Wi‑Fi**: Click the green button on card **T1** → enter your home **5 GHz Wi‑Fi** in the popup → unplug and plug C5 into any living-room USB wall charger (yellow LED turns solid ON).
   2. **1-Click claim in Home Assistant**: Open HA **`Settings` → `Devices & Services`** and click **`Configure`** on the auto-discovered **`XIAO C5 5G Zigbee Gateway`**.
   3. **Pair your Zigbee devices & test**:
-     - Open the `XIAO C5 5G Zigbee Gateway` device page in HA and turn ON **`Permit Join (60s)`** under **`Controls`** (or click **`Visit`** on the left to toggle `Permit Join (60s)` from the board's local web portal; yellow LED blinks while the 60-second pairing window is open);
-     - Hold the reset/pairing button on your Zigbee thermometer, door sensor, or smart plug for **5 seconds** until its indicator blinks;
-     - Within 5–15 seconds the gateway interviews the device (standard Zigbee 3.0 switches, temperature, humidity, pressure, illuminance, occupancy, IAS Zone door/leak sensors, battery, plus Aqara/Xiaomi LUMI TLV & wireless button quirks) and **automatically spawns its switches and sensors right under this device in HA**!
+     - Turn on **`Permit Join (10 min)`** on the `XIAO C5 5G Zigbee Gateway` device page in HA. The same switch is available on the board's local page via **`Visit`**. The yellow LED blinks during the 10-minute pairing window.
+     - Put the Zigbee device in pairing mode. On the SONOFF SNZB-01P, hold the pairing button under the back cover for 5 seconds until the red LED blinks slowly. The LED turns solid for about 3 seconds once the button joins.
+     - **`Paired Zigbee Devices`** counts the device when the gateway receives its join notification, and **`Last Zigbee Event`** shows `Joined 0x…`. The gateway then reads the model and adds the available entities. Once the SNZB-01P is identified, press its front button and check **`ZB XXXX Action`** for `single`, `double`, or `long`.
 - **Advanced option (Zigbee2MQTT USB stick)**: If you already run Zigbee2MQTT and prefer a dedicated USB dongle, expand card T1's drawer on the Web Flasher to flash the optional **USB Zigbee2MQTT Stick** firmware instead.
 
 ---

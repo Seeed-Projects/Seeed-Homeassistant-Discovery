@@ -7,6 +7,7 @@
 #include "esp_log.h"
 #include "esp_timer.h"
 #include "esp_zigbee_core.h"
+#include "aps/esp_zigbee_aps.h"
 #include "zcl/esp_zigbee_zcl_power_config.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -16,8 +17,13 @@
 #define GW_ENDPOINT        1
 #define ZB_CHANNEL_MASK    (1UL << 20)
 #define MAX_ZB_DEVICES     12
-#define PERMIT_JOIN_SEC    60
+#define PERMIT_JOIN_SEC    600
+#define PERMIT_LEASE_SEC   254
+#define PERMIT_RENEW_SEC   240
+#define DISCOVERY_ATTEMPTS 3
+#define DISCOVERY_RETRY_MS 5000
 #define NVS_NS             "zb_gw"
+#define SONOFF_BUTTON      "SNZB-01P"
 
 // Bitmask of capabilities discovered on a joined Zigbee device.
 #define CAP_ONOFF          (1U << 0)
@@ -37,6 +43,10 @@ typedef struct {
     esp_zb_ieee_addr_t ieee;
     uint16_t caps;
     char model[24];
+    int64_t last_join_us;
+    uint8_t discovery_attempts;
+    bool discovery_complete;
+    unsigned action_sequence;
     int idx_sw;
     int idx_temp;
     int idx_hum;
@@ -63,7 +73,8 @@ static int s_idx_ch = -1;
 static int s_idx_cnt = -1;
 static int s_idx_last = -1;
 static volatile bool s_zb_ready = false;
-static volatile int64_t s_permit_until_us = 0;
+static int64_t s_permit_until_us;
+static int64_t s_permit_refresh_us;
 
 static void save_devices_nvs(void)
 {
@@ -185,6 +196,7 @@ static int find_or_alloc_dev(uint16_t short_addr, const esp_zb_ieee_addr_t ieee)
             return i;
         }
         if (s_devs[i].short_addr == short_addr) {
+            if (ieee) memcpy(s_devs[i].ieee, ieee, sizeof(esp_zb_ieee_addr_t));
             return i;
         }
     }
@@ -228,6 +240,7 @@ static void load_devices_nvs(void)
                 if (slot >= 0) {
                     s_devs[slot].endpoint = blob[i].endpoint ? blob[i].endpoint : 1;
                     snprintf(s_devs[slot].model, sizeof(s_devs[slot].model), "%s", blob[i].model);
+                    s_devs[slot].caps = blob[i].caps;
                     if (blob[i].caps) ensure_cap_entity(slot, blob[i].caps);
                 }
             }
@@ -236,7 +249,8 @@ static void load_devices_nvs(void)
     nvs_close(h);
 }
 
-static void bind_cluster_to_gw(const zb_dev_t *d, uint16_t cluster_id)
+static void request_cluster_binding(const zb_dev_t *d, uint16_t cluster_id,
+                                    esp_zb_zdo_bind_callback_t callback, void *ctx)
 {
     esp_zb_zdo_bind_req_param_t bind = {0};
     memcpy(bind.src_address, d->ieee, sizeof(esp_zb_ieee_addr_t));
@@ -246,7 +260,12 @@ static void bind_cluster_to_gw(const zb_dev_t *d, uint16_t cluster_id)
     esp_zb_get_long_address(bind.dst_address_u.addr_long);
     bind.dst_endp = GW_ENDPOINT;
     bind.req_dst_addr = d->short_addr;
-    esp_zb_zdo_device_bind_req(&bind, NULL, NULL);
+    esp_zb_zdo_device_bind_req(&bind, callback, ctx);
+}
+
+static void bind_cluster_to_gw(const zb_dev_t *d, uint16_t cluster_id)
+{
+    request_cluster_binding(d, cluster_id, NULL, NULL);
 }
 
 static void write_ias_cie_address(const zb_dev_t *d)
@@ -343,10 +362,6 @@ static void simple_desc_cb(esp_zb_zdp_status_t status, esp_zb_af_simple_desc_1_1
         ensure_cap_entity(slot, caps);
     }
     read_basic_model(d);
-    c5_ha_set_sensor_float(s_idx_cnt, (float)count_paired_devs());
-    char ev[64];
-    snprintf(ev, sizeof(ev), "Paired 0x%04X (ep %u)", d->short_addr, d->endpoint);
-    c5_ha_set_sensor_text(s_idx_last, ev, NULL);
 }
 
 static void active_ep_cb(esp_zb_zdp_status_t status, uint8_t ep_count, uint8_t *ep_list, void *user_ctx)
@@ -362,6 +377,58 @@ static void active_ep_cb(esp_zb_zdp_status_t status, uint8_t ep_count, uint8_t *
             .endpoint = ep_list[i],
         };
         esp_zb_zdo_simple_desc_req(&req, simple_desc_cb, user_ctx);
+    }
+}
+
+static void discover_device(uint8_t slot)
+{
+    zb_dev_t *d = &s_devs[slot];
+    if (d->discovery_complete) return;
+    if (d->discovery_attempts >= DISCOVERY_ATTEMPTS) {
+        ESP_LOGW(TAG, "Device 0x%04X joined; discovery incomplete", d->short_addr);
+        return;
+    }
+    d->discovery_attempts++;
+    esp_zb_zdo_active_ep_req_param_t req = {.addr_of_interest = d->short_addr};
+    esp_zb_zdo_active_ep_req(&req, active_ep_cb, (void *)(intptr_t)slot);
+    esp_zb_scheduler_alarm(discover_device, slot, DISCOVERY_RETRY_MS);
+}
+
+static void on_device_joined(uint16_t short_addr, const esp_zb_ieee_addr_t ieee)
+{
+    if (short_addr == 0 || short_addr >= 0xFFF8) return;
+    int slot = find_or_alloc_dev(short_addr, ieee);
+    if (slot < 0) {
+        c5_ha_set_sensor_text(s_idx_last, "Device joined; gateway device list is full", NULL);
+        return;
+    }
+
+    zb_dev_t *d = &s_devs[slot];
+    int64_t now = esp_timer_get_time();
+    // Authorization and announcement can both arrive for the same join.
+    if (d->last_join_us && now - d->last_join_us < 2000000LL) return;
+    d->last_join_us = now;
+    c5_ha_set_sensor_float(s_idx_cnt, (float)count_paired_devs());
+    char ev[64];
+    snprintf(ev, sizeof(ev), "Joined 0x%04X", short_addr);
+    c5_ha_set_sensor_text(s_idx_last, ev, NULL);
+    ESP_LOGI(TAG, "%s", ev);
+    save_devices_nvs();
+
+    esp_zb_scheduler_alarm_cancel(discover_device, (uint8_t)slot);
+    d->discovery_attempts = 0;
+    d->discovery_complete = false;
+    discover_device((uint8_t)slot);
+}
+
+static void on_button_bound(esp_zb_zdp_status_t status, void *ctx)
+{
+    zb_dev_t *d = &s_devs[(int)(intptr_t)ctx];
+    if (status == ESP_ZB_ZDP_STATUS_SUCCESS) {
+        d->discovery_complete = true;
+        ESP_LOGI(TAG, "Button 0x%04X bound", d->short_addr);
+    } else {
+        ESP_LOGW(TAG, "Button 0x%04X bind failed: 0x%02X", d->short_addr, status);
     }
 }
 
@@ -415,6 +482,7 @@ static void handle_attr_value(int slot, uint16_t cluster, uint16_t attr_id, uint
     if (cluster == ESP_ZB_ZCL_CLUSTER_ID_BASIC && attr_id == ESP_ZB_ZCL_ATTR_BASIC_MODEL_IDENTIFIER_ID && sz > 1) {
         const uint8_t *p = (const uint8_t *)val;
         uint8_t slen = p[0];
+        if (slen == 0 || slen > sz - 1) return;
         if (slen >= sizeof(d->model)) slen = sizeof(d->model) - 1;
         memcpy(d->model, p + 1, slen);
         d->model[slen] = '\0';
@@ -422,6 +490,15 @@ static void handle_attr_value(int slot, uint16_t cluster, uint16_t attr_id, uint
         char ev[64];
         snprintf(ev, sizeof(ev), "0x%04X: %.22s", d->short_addr, d->model);
         c5_ha_set_sensor_text(s_idx_last, ev, NULL);
+        if (strcmp(d->model, SONOFF_BUTTON) == 0) {
+            ensure_cap_entity(slot, CAP_ACTION);
+            if (!d->discovery_complete) {
+                request_cluster_binding(d, ESP_ZB_ZCL_CLUSTER_ID_ON_OFF, on_button_bound,
+                                        (void *)(intptr_t)slot);
+            }
+        } else {
+            d->discovery_complete = true;
+        }
     } else if (cluster == ESP_ZB_ZCL_CLUSTER_ID_BASIC && attr_id == 0xFF01 && sz > 2) {
         const uint8_t *p = (const uint8_t *)val;
         uint8_t blen = p[0];
@@ -517,6 +594,57 @@ static esp_err_t zb_action_handler(esp_zb_core_action_callback_id_t cb_id, const
     return ESP_OK;
 }
 
+static bool on_aps_data(esp_zb_apsde_data_ind_t ind)
+{
+    // These standard cluster commands contain only the three-byte ZCL header.
+    if (ind.status != 0 || ind.dst_endpoint != GW_ENDPOINT ||
+        ind.profile_id != ESP_ZB_AF_HA_PROFILE_ID || ind.cluster_id != ESP_ZB_ZCL_CLUSTER_ID_ON_OFF ||
+        !ind.asdu || ind.asdu_length != 3 || (ind.asdu[0] & 0x0F) != 0x01) {
+        return false;
+    }
+
+    const char *action;
+    switch (ind.asdu[2]) {
+        case ESP_ZB_ZCL_CMD_ON_OFF_TOGGLE_ID: action = "single"; break;
+        case ESP_ZB_ZCL_CMD_ON_OFF_ON_ID: action = "double"; break;
+        case ESP_ZB_ZCL_CMD_ON_OFF_OFF_ID: action = "long"; break;
+        default: return false;
+    }
+    for (int i = 0; i < MAX_ZB_DEVICES; ++i) {
+        zb_dev_t *d = &s_devs[i];
+        if (d->used && d->short_addr == ind.src_short_addr && strcmp(d->model, SONOFF_BUTTON) == 0) {
+            char attrs[32];
+            snprintf(attrs, sizeof(attrs), "{\"sequence\":%u}", ++d->action_sequence);
+            c5_ha_set_sensor_text(d->idx_act, action, attrs);
+            ESP_LOGI(TAG, "Button 0x%04X: %s", d->short_addr, action);
+            break;
+        }
+    }
+    return false;
+}
+
+static esp_err_t set_permit_join(int64_t until, int64_t now)
+{
+    bool opening = until > now;
+    int64_t remaining = opening ? (until - now + 999999LL) / 1000000LL : 0;
+    uint8_t duration = remaining > PERMIT_LEASE_SEC ? PERMIT_LEASE_SEC : (uint8_t)remaining;
+    esp_err_t err = opening ? esp_zb_bdb_open_network(duration) : esp_zb_bdb_close_network();
+    if (err != ESP_OK) {
+        char ev[80];
+        snprintf(ev, sizeof(ev), "Permit join %s failed: %s", opening ? "open" : "close", esp_err_to_name(err));
+        c5_ha_set_sensor_text(s_idx_last, ev, NULL);
+        ESP_LOGW(TAG, "%s", ev);
+        return err;
+    }
+
+    // Renew the bounded Zigbee permit before it expires, up to the shared deadline.
+    s_permit_until_us = opening ? until : 0;
+    s_permit_refresh_us = remaining > PERMIT_LEASE_SEC ? now + PERMIT_RENEW_SEC * 1000000LL : until;
+    c5_ha_set_switch_state(s_sw_permit, opening);
+    c5_ha_set_led_override(opening ? 2 : -1);
+    return ESP_OK;
+}
+
 static void on_permit_join_switch(const char *id, bool state, void *ctx)
 {
     (void)id;
@@ -527,16 +655,17 @@ static void on_permit_join_switch(const char *id, bool state, void *ctx)
         return;
     }
     esp_zb_lock_acquire(portMAX_DELAY);
-    if (state) {
-        esp_zb_bdb_open_network(PERMIT_JOIN_SEC);
+    int64_t now = esp_timer_get_time();
+    int64_t until = state ? now + PERMIT_JOIN_SEC * 1000000LL : 0;
+    if (set_permit_join(until, now) != ESP_OK) {
+        c5_ha_set_switch_state(s_sw_permit, s_permit_until_us > now);
+    } else if (state) {
+        c5_ha_set_sensor_text(s_idx_last, "Permit join open (10 min)", NULL);
+        ESP_LOGI(TAG, "Permit join open (10 min)");
     } else {
-        esp_zb_bdb_close_network();
+        ESP_LOGI(TAG, "Permit join closed");
     }
     esp_zb_lock_release();
-    s_permit_until_us = state ? (esp_timer_get_time() + (int64_t)PERMIT_JOIN_SEC * 1000000LL) : 0;
-    c5_ha_set_led_override(state ? 2 : -1);
-    c5_ha_set_switch_state(s_sw_permit, state);
-    c5_ha_set_sensor_text(s_idx_last, state ? "Permit join open (60s)" : "Permit join closed", NULL);
 }
 
 void esp_zb_app_signal_handler(esp_zb_app_signal_t *signal_struct)
@@ -573,12 +702,23 @@ void esp_zb_app_signal_handler(esp_zb_app_signal_t *signal_struct)
         case ESP_ZB_ZDO_SIGNAL_DEVICE_ANNCE: {
             const esp_zb_zdo_signal_device_annce_params_t *p =
                 (const esp_zb_zdo_signal_device_annce_params_t *)esp_zb_app_signal_get_params(p_sg_p);
-            if (p) {
-                int slot = find_or_alloc_dev(p->device_short_addr, p->ieee_addr);
-                if (slot >= 0) {
-                    esp_zb_zdo_active_ep_req_param_t req = {.addr_of_interest = p->device_short_addr};
-                    esp_zb_zdo_active_ep_req(&req, active_ep_cb, (void *)(intptr_t)slot);
-                }
+            if (err_status == ESP_OK && p) {
+                on_device_joined(p->device_short_addr, p->ieee_addr);
+            }
+            break;
+        }
+        case ESP_ZB_ZDO_SIGNAL_DEVICE_AUTHORIZED: {
+            const esp_zb_zdo_signal_device_authorized_params_t *p =
+                (const esp_zb_zdo_signal_device_authorized_params_t *)esp_zb_app_signal_get_params(p_sg_p);
+            if (err_status == ESP_OK && p && p->authorization_status == 0) {
+                on_device_joined(p->short_addr, p->long_addr);
+            }
+            break;
+        }
+        case ESP_ZB_NWK_SIGNAL_PERMIT_JOIN_STATUS: {
+            const uint8_t *duration = esp_zb_app_signal_get_params(p_sg_p);
+            if (err_status == ESP_OK && duration) {
+                ESP_LOGI(TAG, "Zigbee permit duration: %u s", (unsigned)*duration);
             }
             break;
         }
@@ -605,6 +745,7 @@ static void zigbee_task(void *pv)
     esp_zb_cluster_list_add_basic_cluster(cl, basic, ESP_ZB_ZCL_CLUSTER_SERVER_ROLE);
     esp_zb_cluster_list_add_identify_cluster(cl, esp_zb_identify_cluster_create(NULL), ESP_ZB_ZCL_CLUSTER_SERVER_ROLE);
     esp_zb_cluster_list_add_on_off_cluster(cl, esp_zb_zcl_attr_list_create(ESP_ZB_ZCL_CLUSTER_ID_ON_OFF), ESP_ZB_ZCL_CLUSTER_CLIENT_ROLE);
+    esp_zb_cluster_list_add_on_off_cluster(cl, esp_zb_on_off_cluster_create(NULL), ESP_ZB_ZCL_CLUSTER_SERVER_ROLE);
     esp_zb_cluster_list_add_temperature_meas_cluster(cl, esp_zb_zcl_attr_list_create(ESP_ZB_ZCL_CLUSTER_ID_TEMP_MEASUREMENT), ESP_ZB_ZCL_CLUSTER_CLIENT_ROLE);
     esp_zb_cluster_list_add_humidity_meas_cluster(cl, esp_zb_zcl_attr_list_create(ESP_ZB_ZCL_CLUSTER_ID_REL_HUMIDITY_MEASUREMENT), ESP_ZB_ZCL_CLUSTER_CLIENT_ROLE);
     esp_zb_cluster_list_add_pressure_meas_cluster(cl, esp_zb_zcl_attr_list_create(ESP_ZB_ZCL_CLUSTER_ID_PRESSURE_MEASUREMENT), ESP_ZB_ZCL_CLUSTER_CLIENT_ROLE);
@@ -624,6 +765,7 @@ static void zigbee_task(void *pv)
     esp_zb_ep_list_add_ep(ep_list, cl, ep_cfg);
     esp_zb_device_register(ep_list);
     esp_zb_core_action_handler_register(zb_action_handler);
+    esp_zb_aps_data_indication_handler_register(on_aps_data);
     esp_zb_set_primary_network_channel_set(ZB_CHANNEL_MASK);
 
     ESP_ERROR_CHECK(esp_zb_start(false));
@@ -637,12 +779,12 @@ void app_main(void)
         .role_slug = "zigbee",
         .friendly_name = "XIAO C5 5G Zigbee Gateway",
         .model = "XIAO ESP32-C5",
-        .version = "1.0.0",
+        .version = "1.0.1",
         .sta_5g_only = true,
     };
     ESP_ERROR_CHECK(c5_ha_init(&cfg));
 
-    s_sw_permit = c5_ha_add_switch("permit_join", "Permit Join (60s)", "mdi:zigbee", false, on_permit_join_switch, NULL);
+    s_sw_permit = c5_ha_add_switch("permit_join", "Permit Join (10 min)", "mdi:zigbee", false, on_permit_join_switch, NULL);
     s_idx_ch    = c5_ha_add_sensor("zigbee_channel", "Zigbee Channel", NULL, "", 0, "mdi:radio-tower");
     s_idx_cnt   = c5_ha_add_sensor("zigbee_devices", "Paired Zigbee Devices", NULL, "", 0, "mdi:devices");
     s_idx_last  = c5_ha_add_text_sensor("last_zigbee_event", "Last Zigbee Event", "mdi:bell-ring-outline");
@@ -666,11 +808,15 @@ void app_main(void)
             c5_ha_set_sensor_text(s_idx_last, "Starting Zigbee 3.0 stack...", NULL);
         }
         vTaskDelay(pdMS_TO_TICKS(1000));
-        if (s_permit_until_us > 0 && esp_timer_get_time() >= s_permit_until_us) {
-            s_permit_until_us = 0;
-            c5_ha_set_led_override(-1);
-            c5_ha_set_switch_state(s_sw_permit, false);
-            c5_ha_set_sensor_text(s_idx_last, "Permit join window closed", NULL);
+        if (s_zb_ready) {
+            esp_zb_lock_acquire(portMAX_DELAY);
+            int64_t now = esp_timer_get_time();
+            if (s_permit_until_us && now >= s_permit_refresh_us) {
+                if (set_permit_join(s_permit_until_us, now) == ESP_OK && !s_permit_until_us) {
+                    ESP_LOGI(TAG, "Permit join window closed");
+                }
+            }
+            esp_zb_lock_release();
         }
     }
 }

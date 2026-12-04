@@ -37,7 +37,7 @@ if [[ "${1:-}" == "--build" ]]; then
 fi
 
 ROLES=(
-  "T1_Zigbee_5G_Gateway|$IDF_CACHE/t1-zb5g/firmware.factory.bin|XIAO C5 5G Zigbee 3.0 Direct Gateway|20|seeed_ha_discovery"
+  "T1_Zigbee_5G_Gateway|$IDF_CACHE/t1-zb5g/firmware.factory.bin|XIAO C5 5G Zigbee 3.0 Direct Gateway|20|seeed_ha_discovery|1.0.1"
   "T1_Zigbee_USB_Coord|$IDF_CACHE/t1-zbcoord/firmware.factory.bin|XIAO C5 USB Zigbee 3.0 Coordinator|0|"
   "T2_Thread_USB_RCP|$IDF_CACHE/t2-rcp/firmware.factory.bin|XIAO C5 USB Thread Spinel RCP|0|"
   "T3_BLE_5G_Proxy|$IDF_CACHE/t3-ble/firmware.factory.bin|XIAO C5 5G BLE Proxy & BTHome Gateway|20|seeed_ha_discovery"
@@ -53,7 +53,7 @@ ROLES=(
 mkdir -p "$FLASHER_SUITE_DIR"
 
 for entry in "${ROLES[@]}"; do
-  IFS='|' read -r folder bin_src title improv_wait ha_domain <<< "$entry"
+  IFS='|' read -r folder bin_src title improv_wait ha_domain version <<< "$entry"
   if [[ ! -f "$bin_src" ]]; then
     echo "Missing binary for $folder: $bin_src (run with --build first)" >&2
     exit 1
@@ -72,7 +72,7 @@ for entry in "${ROLES[@]}"; do
   cat > "$dest_dir/manifest.json" <<EOF
 {
   "name": "$title",
-  "version": "1.0.0",
+  "version": "${version:-1.0.0}",
 $domain_line
   "funding_url": "https://www.seeedstudio.com/",
   "new_install_prompt_erase": true,
