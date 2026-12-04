@@ -82,6 +82,17 @@ class WiFiPlatformsForDeviceTest(unittest.TestCase):
             ["sensor", "remote", "select", "climate", "button"],
         )
 
+    def test_zigbee_gateway_loads_events_before_any_buttons_are_paired(self) -> None:
+        entities = {
+            "zigbee_devices": {"type": "sensor"},
+            "permit_join": {"type": "switch"},
+        }
+
+        self.assertEqual(
+            PLATFORMS.wifi_platforms_for_device(entities, {}),
+            ["sensor", "switch", "event"],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -169,6 +169,7 @@ PLATFORMS: Final = [
     "select",
     "climate",
     "button",
+    "event",
 ]
 
 # Default carrier frequency used for learned raw signals
