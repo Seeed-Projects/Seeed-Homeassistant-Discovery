@@ -1,6 +1,6 @@
 {
   "name": "XIAO C5 5G Zigbee 3.0 Direct Gateway",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "home_assistant_domain": "seeed_ha_discovery",
   "funding_url": "https://www.seeedstudio.com/",
   "new_install_prompt_erase": true,
@@ -9,7 +9,7 @@
     {
       "chipFamily": "ESP32-C5",
       "parts": [
-        { "path": "firmware.factory.bin?v=5e52ef9d", "offset": 0 }
+        { "path": "firmware.factory.bin?v=3c2b541d", "offset": 0 }
       ]
     }
   ]

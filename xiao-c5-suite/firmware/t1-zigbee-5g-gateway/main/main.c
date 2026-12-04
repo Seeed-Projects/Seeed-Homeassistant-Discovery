@@ -50,6 +50,9 @@ typedef struct {
     bool action_binding;
     bool action_bound;
     unsigned action_sequence;
+    unsigned single_count;
+    unsigned double_count;
+    unsigned long_count;
     int idx_sw;
     int idx_temp;
     int idx_hum;
@@ -640,29 +643,46 @@ static esp_err_t zb_action_handler(esp_zb_core_action_callback_id_t cb_id, const
 
 static bool on_aps_data(esp_zb_apsde_data_ind_t ind)
 {
-    // These standard cluster commands contain only the three-byte ZCL header.
     if (ind.status != 0 || ind.dst_endpoint != GW_ENDPOINT ||
-        ind.profile_id != ESP_ZB_AF_HA_PROFILE_ID || ind.cluster_id != ESP_ZB_ZCL_CLUSTER_ID_ON_OFF ||
-        !ind.asdu || ind.asdu_length != 3 || (ind.asdu[0] & 0x0F) != 0x01) {
+        ind.profile_id != ESP_ZB_AF_HA_PROFILE_ID || ind.cluster_id != ESP_ZB_ZCL_CLUSTER_ID_ON_OFF) {
         return false;
     }
 
-    const char *action;
-    switch (ind.asdu[2]) {
-        case ESP_ZB_ZCL_CMD_ON_OFF_TOGGLE_ID: action = "single"; break;
-        case ESP_ZB_ZCL_CMD_ON_OFF_ON_ID: action = "double"; break;
-        case ESP_ZB_ZCL_CMD_ON_OFF_OFF_ID: action = "long"; break;
-        default: return false;
-    }
     for (int i = 0; i < MAX_ZB_DEVICES; ++i) {
         zb_dev_t *d = &s_devs[i];
-        if (d->used && d->short_addr == ind.src_short_addr && strcmp(d->model, SONOFF_BUTTON) == 0) {
-            char attrs[32];
-            snprintf(attrs, sizeof(attrs), "{\"sequence\":%u}", ++d->action_sequence);
-            c5_ha_set_sensor_text(d->idx_act, action, attrs);
-            ESP_LOGI(TAG, "Button 0x%04X: %s", d->short_addr, action);
+        if (!d->used || d->short_addr != ind.src_short_addr || strcmp(d->model, SONOFF_BUTTON) != 0) continue;
+
+        // Standard On/Off commands are the three-byte ZCL header with no payload.
+        if (!ind.asdu || ind.asdu_length != 3 || (ind.asdu[0] & 0x0F) != 0x01) {
+            ESP_LOGD(TAG, "Button 0x%04X On/Off frame: length=%lu lqi=%d",
+                     d->short_addr, (unsigned long)ind.asdu_length, ind.lqi);
             break;
         }
+
+        const char *action;
+        switch (ind.asdu[2]) {
+            case ESP_ZB_ZCL_CMD_ON_OFF_TOGGLE_ID:
+                action = "single";
+                d->single_count++;
+                break;
+            case ESP_ZB_ZCL_CMD_ON_OFF_ON_ID:
+                action = "double";
+                d->double_count++;
+                break;
+            case ESP_ZB_ZCL_CMD_ON_OFF_OFF_ID:
+                action = "long";
+                d->long_count++;
+                break;
+            default:
+                return false;
+        }
+        char attrs[144];
+        snprintf(attrs, sizeof(attrs),
+                 "{\"sequence\":%u,\"single_count\":%u,\"double_count\":%u,\"long_count\":%u,\"lqi\":%d}",
+                 ++d->action_sequence, d->single_count, d->double_count, d->long_count, ind.lqi);
+        c5_ha_set_sensor_text(d->idx_act, action, attrs);
+        ESP_LOGI(TAG, "Button 0x%04X: %s sequence=%u lqi=%d", d->short_addr, action, d->action_sequence, ind.lqi);
+        break;
     }
     return false;
 }
@@ -823,8 +843,9 @@ void app_main(void)
         .role_slug = "zigbee",
         .friendly_name = "XIAO C5 5G Zigbee Gateway",
         .model = "XIAO ESP32-C5",
-        .version = "1.0.2",
+        .version = "1.0.3",
         .sta_5g_only = true,
+        .sta_modem_sleep = true,
     };
     ESP_ERROR_CHECK(c5_ha_init(&cfg));
 

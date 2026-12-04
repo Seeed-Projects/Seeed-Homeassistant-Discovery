@@ -1384,6 +1384,9 @@ static void wifi_event_handler(void *arg, esp_event_base_t base, int32_t id, voi
         s_wifi_connected = false;
         s_app_wifi_ready = false;
         s_got_ip_pending = false;
+        if (s_cfg.sta_modem_sleep) {
+            esp_wifi_set_ps(WIFI_PS_NONE);
+        }
         if (s_connecting) {
             if (++s_connect_retries <= s_max_connect_retries) {
                 esp_wifi_connect();
@@ -1413,6 +1416,12 @@ static void process_pending_got_ip(void)
         return;
     }
     s_got_ip_pending = false;
+    if (s_cfg.sta_modem_sleep) {
+        esp_err_t err = esp_wifi_set_ps(WIFI_PS_MIN_MODEM);
+        if (err != ESP_OK) {
+            ESP_LOGW(TAG, "Could not enable Wi-Fi modem sleep: %s", esp_err_to_name(err));
+        }
+    }
     start_servers_and_mdns();
     publish_wifi_telemetry();
     s_app_wifi_ready = true;

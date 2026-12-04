@@ -24,6 +24,7 @@ typedef struct {
     const char *model;
     const char *version;
     bool sta_5g_only;
+    bool sta_modem_sleep;
     bool enable_ipv6;
     bool skip_wifi;
     c5_ha_state_cb_t on_ha_state;

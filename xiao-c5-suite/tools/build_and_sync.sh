@@ -37,7 +37,7 @@ if [[ "${1:-}" == "--build" ]]; then
 fi
 
 ROLES=(
-  "T1_Zigbee_5G_Gateway|$IDF_CACHE/t1-zb5g/firmware.factory.bin|XIAO C5 5G Zigbee 3.0 Direct Gateway|20|seeed_ha_discovery|1.0.2"
+  "T1_Zigbee_5G_Gateway|$IDF_CACHE/t1-zb5g/firmware.factory.bin|XIAO C5 5G Zigbee 3.0 Direct Gateway|20|seeed_ha_discovery|1.0.3"
   "T1_Zigbee_USB_Coord|$IDF_CACHE/t1-zbcoord/firmware.factory.bin|XIAO C5 USB Zigbee 3.0 Coordinator|0|"
   "T2_Thread_USB_RCP|$IDF_CACHE/t2-rcp/firmware.factory.bin|XIAO C5 USB Thread Spinel RCP|0|"
   "T3_BLE_5G_Proxy|$IDF_CACHE/t3-ble/firmware.factory.bin|XIAO C5 5G BLE Proxy & BTHome Gateway|20|seeed_ha_discovery"

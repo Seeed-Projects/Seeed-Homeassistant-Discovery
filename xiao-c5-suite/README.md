@@ -87,6 +87,7 @@ If you plan to use any of the six 5 GHz Wi‑Fi tools (**T1, T3, T4, T5, T8, T9*
   4. **Use Zigbee entities in Home Assistant automations**
      - Open **Settings → Devices & services → Seeed HA Discovery → XIAO C5 5G Zigbee Gateway** to find entities from supported paired devices under Sensors and Controls. Set display names by model or room to find the entities in the automation editor.
      - For the SNZB-01P, add a **State** trigger on the button's **`Action`** entity and set the attribute to `sequence`. It changes with each reported press. Use a **State** condition to match `single`, `double`, or `long`. Use numeric state triggers for values such as temperature, and state triggers for switches and contact sensors.
+     - To check delivery, open the action entity in **Developer tools → States**. The `single_count`, `double_count`, and `long_count` attributes count actions the gateway has received since startup. The `lqi` attribute is the Zigbee link quality of the latest action.
 - **Advanced option (Zigbee2MQTT USB stick)**: If you already run Zigbee2MQTT and prefer a dedicated USB dongle, expand card T1's drawer on the Web Flasher to flash the optional **USB Zigbee2MQTT Stick** firmware instead.
 
 ---
