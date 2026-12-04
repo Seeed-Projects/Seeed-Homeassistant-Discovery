@@ -41,6 +41,9 @@ def wifi_platforms_for_device(
     if {"emitter", "receiver"}.issubset(infrared_roles):
         selected.update(_INFRARED_PLATFORMS)
 
+    if "zigbee_devices" in entities:
+        selected.add("event")
+
     # Preserve the camera endpoint probe for ESP32-S3 camera examples that
     # expose the stream endpoint without a camera discovery entity.
     # 保留 ESP32-S3 摄像头示例的端点探测能力。

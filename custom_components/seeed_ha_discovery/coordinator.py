@@ -196,6 +196,10 @@ class SeeedHACoordinator(DataUpdateCoordinator[dict[str, Any]]):
                   格式: {type: "discovery", entities: [{id, name, type, ...}, ...]}
         """
         entities = data.get("entities", [])
+        if "subdevices" in data:
+            from .zigbee import sync_zigbee_devices
+
+            sync_zigbee_devices(self.hass, self.entry, self.device)
         # 收到设备发现 | Received device discovery
         _LOGGER.info("Received device discovery: %d entities", len(entities))
 
