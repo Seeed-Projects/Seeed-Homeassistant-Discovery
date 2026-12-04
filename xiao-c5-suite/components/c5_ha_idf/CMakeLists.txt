@@ -3,6 +3,7 @@ idf_component_register(
     INCLUDE_DIRS "include"
     REQUIRES
         esp_wifi
+        esp_coex
         esp_netif
         esp_event
         esp_http_server

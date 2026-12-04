@@ -206,6 +206,9 @@ static void start_ble_scan(void)
 
 static void nimble_on_sync(void)
 {
+    if (!c5_ha_is_wifi_connected()) {
+        vTaskDelay(pdMS_TO_TICKS(4500));
+    }
     ESP_LOGI(TAG, "NimBLE synced; starting 50%% duty-cycle BLE scan");
     start_ble_scan();
 }

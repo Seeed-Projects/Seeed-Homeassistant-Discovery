@@ -9,7 +9,7 @@
     {
       "chipFamily": "ESP32-C5",
       "parts": [
-        { "path": "firmware.factory.bin", "offset": 0 }
+        { "path": "firmware.factory.bin?v=c4a2e762", "offset": 0 }
       ]
     }
   ]

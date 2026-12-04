@@ -37,16 +37,16 @@ if [[ "${1:-}" == "--build" ]]; then
 fi
 
 ROLES=(
-  "T1_Zigbee_5G_Gateway|$IDF_CACHE/t1-zb5g/firmware.factory.bin|XIAO C5 5G Zigbee 3.0 Direct Gateway|15|seeed_ha_discovery"
+  "T1_Zigbee_5G_Gateway|$IDF_CACHE/t1-zb5g/firmware.factory.bin|XIAO C5 5G Zigbee 3.0 Direct Gateway|20|seeed_ha_discovery"
   "T1_Zigbee_USB_Coord|$IDF_CACHE/t1-zbcoord/firmware.factory.bin|XIAO C5 USB Zigbee 3.0 Coordinator|0|"
   "T2_Thread_USB_RCP|$IDF_CACHE/t2-rcp/firmware.factory.bin|XIAO C5 USB Thread Spinel RCP|0|"
-  "T3_BLE_5G_Proxy|$IDF_CACHE/t3-ble/firmware.factory.bin|XIAO C5 5G BLE Proxy & BTHome Gateway|15|seeed_ha_discovery"
-  "T4_Thread_5G_OTBR|$IDF_CACHE/t4-otbr/firmware.factory.bin|XIAO C5 5G Thread Border Router|15|seeed_ha_discovery"
-  "T5_ESPNOW_5G_Bridge|$IDF_CACHE/t5-espnow/firmware.factory.bin|XIAO C5 5G ESP-NOW Bridge|15|seeed_ha_discovery"
+  "T3_BLE_5G_Proxy|$IDF_CACHE/t3-ble/firmware.factory.bin|XIAO C5 5G BLE Proxy & BTHome Gateway|20|seeed_ha_discovery"
+  "T4_Thread_5G_OTBR|$IDF_CACHE/t4-otbr/firmware.factory.bin|XIAO C5 5G Thread Border Router|20|seeed_ha_discovery"
+  "T5_ESPNOW_5G_Bridge|$IDF_CACHE/t5-espnow/firmware.factory.bin|XIAO C5 5G ESP-NOW Bridge|20|seeed_ha_discovery"
   "T6_Zigbee_Repeater|$IDF_CACHE/t6-zbrep/firmware.factory.bin|XIAO C5 Zigbee 3.0 Range Extender|0|"
   "T7_Thread_Repeater|$IDF_CACHE/t7-threp/firmware.factory.bin|XIAO C5 Thread Range Extender|0|"
-  "T8_WiFi_CSI_Motion|$IDF_CACHE/t8-csi/firmware.factory.bin|XIAO C5 Sensorless Wi-Fi Wave Motion|15|seeed_ha_discovery"
-  "T9_RF_Spectrum_Doctor|$IDF_CACHE/t9-spectrum/firmware.factory.bin|XIAO C5 Dual-Band RF Spectrum Doctor|15|seeed_ha_discovery"
+  "T8_WiFi_CSI_Motion|$IDF_CACHE/t8-csi/firmware.factory.bin|XIAO C5 Sensorless Wi-Fi Wave Motion|20|seeed_ha_discovery"
+  "T9_RF_Spectrum_Doctor|$IDF_CACHE/t9-spectrum/firmware.factory.bin|XIAO C5 Dual-Band RF Spectrum Doctor|20|seeed_ha_discovery"
   "ESPNOW_5G_Button|$IDF_CACHE/espnow-btn/firmware.factory.bin|XIAO C5 5G ESP-NOW Wireless Button|0|"
 )
 
@@ -62,6 +62,7 @@ for entry in "${ROLES[@]}"; do
   dest_dir="$FLASHER_SUITE_DIR/$folder"
   mkdir -p "$dest_dir"
   cp "$bin_src" "$dest_dir/firmware.factory.bin"
+  bin_hash="$(shasum -a 256 "$dest_dir/firmware.factory.bin" | cut -c1-8)"
 
   domain_line=""
   if [[ -n "$ha_domain" ]]; then
@@ -80,7 +81,7 @@ $domain_line
     {
       "chipFamily": "ESP32-C5",
       "parts": [
-        { "path": "firmware.factory.bin", "offset": 0 }
+        { "path": "firmware.factory.bin?v=$bin_hash", "offset": 0 }
       ]
     }
   ]

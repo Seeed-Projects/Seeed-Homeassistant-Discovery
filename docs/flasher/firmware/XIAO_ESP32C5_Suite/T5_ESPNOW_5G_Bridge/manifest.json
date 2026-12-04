@@ -4,12 +4,12 @@
   "home_assistant_domain": "seeed_ha_discovery",
   "funding_url": "https://www.seeedstudio.com/",
   "new_install_prompt_erase": true,
-  "new_install_improv_wait_time": 15,
+  "new_install_improv_wait_time": 20,
   "builds": [
     {
       "chipFamily": "ESP32-C5",
       "parts": [
-        { "path": "firmware.factory.bin", "offset": 0 }
+        { "path": "firmware.factory.bin?v=1b41e06b", "offset": 0 }
       ]
     }
   ]

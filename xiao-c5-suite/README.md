@@ -13,7 +13,7 @@ This step-by-step guide is written for everyday smart home users who want to tak
 
 | What Devices You Have / What You Want to Do | Firmware Role to Flash | Where to Plug It In | How Many C5 Boards |
 | --- | --- | --- | --- |
-| You have **Zigbee devices** (thermometers, contact sensors, motion sensors, switches/plugs/bulbs with a Zigbee logo—e.g., Aqara, Xiaomi, Tuya, IKEA, SONOFF) and want direct HA integration without extra add-ons | **T1 · 5G Zigbee 3.0 Direct Gateway** | Plug into any USB wall charger in your living room | 1 board |
+| You have **Zigbee devices** (thermometers, contact sensors, motion sensors, switches/plugs/bulbs with a Zigbee logo—e.g., Aqara, Xiaomi, Tuya, IKEA, SONOFF) for direct HA integration | **T1 · Wireless Zigbee 3.0 Gateway** | Plug into any USB wall charger in your living room | 1 board |
 | You have **Thread / Matter devices** (bulbs, smart plugs, door sensors, or locks with a Thread or Matter logo) and your HA host has a free USB port | **T2 · USB Thread Border Stick** *(easiest & most reliable)* | Plug directly into a USB port on your Home Assistant host | 1 board |
 | You have **Bluetooth thermometers**, or want **room-follow lighting** using your phone, watch, or Bluetooth tag ("turn on the light in whichever room I walk into") | **T3 · 5G BLE Proxy & Room Node** | Plug into a standard USB wall charger in each room | 1 per room |
 | You have **Thread devices**, and your HA runs inside a VM / NAS or is locked inside a metal cabinet where plugging in a USB stick is inconvenient | **T4 · 5G Wireless Thread Border Router** | Plug into any USB wall charger in your living room | 1 board |
@@ -54,9 +54,14 @@ If you plan to use any of the six 5 GHz Wi‑Fi tools (**T1, T3, T4, T5, T8, T9*
 ### Step 2: Connect 5 GHz Wi‑Fi & Add to Home Assistant (Only for T1 / T3 / T4 / T5 / T8 / T9)
 > `T2, T6, T7` do not use Wi‑Fi—skip straight to their chapters in Section 4 after flashing.
 
-1. **Enter your 5 GHz Wi‑Fi right in the post-flash popup (Recommended)**: When flashing finishes, click **`Configure Wi-Fi`** → choose your home **5 GHz Wi‑Fi network** (these five tools connect exclusively on the fast, uncongested **5 GHz band**, such as your `_5G` SSID or a dual-band SSID with 5 GHz enabled) → enter your password and click **Connect**. Once connected, you can click `Visit Device` to inspect its built-in status page.
-   > 💡 **Closed the popup by accident?** On your phone or computer Wi‑Fi list, connect to the open hotspot **`Seeed-C5-xxx`** (no password), open `http://192.168.4.1` in a browser, enter your 5 GHz Wi‑Fi SSID and password, and click Save.
-2. **1-Click Add in Home Assistant**: Open Home Assistant → **`Settings` → `Devices & Services`**. At the top under **`Discovered`**, a blue **`Seeed HA Discovery`** card appears automatically → click **`Configure` → `Submit`**, assign its room, and you're done!
+1. **Select your home Wi‑Fi in the auto-opened setup dialog (Recommended)**: Right when flashing completes, the dialog automatically opens **`Configure Wi-Fi`** and lists nearby **2.4 GHz and 5 GHz Wi‑Fi** networks (pick 5 GHz when available for cleanest wireless separation) → enter your password and click **`Connect`**. Once connected, click **`Visit Device`** (or **`Visit`** later in Home Assistant) to open the board's live status and control page:
+
+   ![Built-in Local Device Status & Control Portal](assets/device-visit-portal.png)
+
+   > 💡 **Closed the popup by accident?** On your phone or computer Wi‑Fi list, connect to the open hotspot **`Seeed-C5-xxx`** (no password), open `http://192.168.4.1` in a browser, enter your 2.4G / 5G Wi‑Fi SSID and password, and click Save.
+2. **1-Click Claim & Control in Home Assistant**: Open Home Assistant → **`Settings` → `Devices & Services`**. At the top under **`Discovered`**, a blue **`Seeed HA Discovery`** card appears automatically → click **`Configure` → `Submit`**, assign its room, and you're done! Inside the device page, click **`Visit`** under **`Device info`** on the left to open the board's local portal anytime, toggle switches under **`Controls`** in the center, and view live radio & role telemetry under **`Sensors`**:
+
+   ![Home Assistant Device Page Reference (Left Visit Link & Center Controls)](assets/ha-device-overview.png)
 
 ### Understanding the Single Yellow Light & Tiny Button (All Tools)
 - **Yellow LED blinking slowly**: Waiting for Wi‑Fi setup, or searching to join a Zigbee / Thread network.
@@ -71,12 +76,12 @@ If you plan to use any of the six 5 GHz Wi‑Fi tools (**T1, T3, T4, T5, T8, T9*
 
 ### [T1] 5G Zigbee 3.0 Direct Gateway — Connect Zigbee Devices Straight into Seeed HA Discovery
 
-- **When to use it**: You have Aqara, Xiaomi, Tuya, IKEA, or SONOFF thermometers, door sensors, motion sensors, plugs, switches, or bulbs marked **Zigbee**, and want direct Home Assistant integration via `Seeed HA Discovery`—**zero Mosquitto, zero Zigbee2MQTT, and no host USB port required**.
+- **When to use it**: You have Aqara, Xiaomi, Tuya, IKEA, or SONOFF thermometers, door sensors, motion sensors, plugs, switches, or bulbs marked **Zigbee**, for direct Home Assistant integration over 2.4G / 5G Wi‑Fi via `Seeed HA Discovery`.
 - **Step-by-step instructions**:
   1. **Flash & join 5 GHz Wi‑Fi**: Click the green button on card **T1** → enter your home **5 GHz Wi‑Fi** in the popup → unplug and plug C5 into any living-room USB wall charger (yellow LED turns solid ON).
   2. **1-Click claim in Home Assistant**: Open HA **`Settings` → `Devices & Services`** and click **`Configure`** on the auto-discovered **`XIAO C5 5G Zigbee Gateway`**.
   3. **Pair your Zigbee devices & test**:
-     - Open the `XIAO C5 5G Zigbee Gateway` device page in HA and turn ON **`Permit Join (60s)`** (yellow LED blinks while the 60-second pairing window is open);
+     - Open the `XIAO C5 5G Zigbee Gateway` device page in HA and turn ON **`Permit Join (60s)`** under **`Controls`** (or click **`Visit`** on the left to toggle `Permit Join (60s)` from the board's local web portal; yellow LED blinks while the 60-second pairing window is open);
      - Hold the reset/pairing button on your Zigbee thermometer, door sensor, or smart plug for **5 seconds** until its indicator blinks;
      - Within 5–15 seconds the gateway interviews the device (standard Zigbee 3.0 switches, temperature, humidity, pressure, illuminance, occupancy, IAS Zone door/leak sensors, battery, plus Aqara/Xiaomi LUMI TLV & wireless button quirks) and **automatically spawns its switches and sensors right under this device in HA**!
 - **Advanced option (Zigbee2MQTT USB stick)**: If you already run Zigbee2MQTT and prefer a dedicated USB dongle, expand card T1's drawer on the Web Flasher to flash the optional **USB Zigbee2MQTT Stick** firmware instead.
@@ -232,7 +237,7 @@ If you plan to use any of the six 5 GHz Wi‑Fi tools (**T1, T3, T4, T5, T8, T9*
 | Symptom | Quick Fix |
 | --- | --- |
 | No `USB JTAG/serial debug unit` port appears when clicking Install | 1. Switch to a data-capable phone USB-C cable; 2. Hold down the tiny `BOOT` button (`B`) while plugging in USB, then release and retry. |
-| Can't find my home Wi‑Fi in `Configure Wi-Fi` | T3 / T4 / T5 / T8 / T9 connect exclusively to **5 GHz Wi‑Fi**. Pick your `_5G` SSID (or enable 5 GHz on your router), or connect to hotspot `Seeed-C5-xxx` → `http://192.168.4.1` to type it manually. |
+| Can't find my home Wi‑Fi in `Configure Wi-Fi` | Supports both **2.4 GHz and 5 GHz Wi‑Fi**; if your SSID is hidden, connect to hotspot `Seeed-C5-xxx` → `http://192.168.4.1` to enter it manually. |
 | Yellow LED is solid ON (Wi‑Fi connected), yet HA doesn't show `Discovered` | 1. Confirm `Seeed HA Discovery` is installed in HA and HA was restarted; 2. If router AP isolation blocks mDNS, go to `Devices & Services → Add Integration → Seeed HA Discovery` and enter the board's IP manually. |
 | Want to change Wi‑Fi password or move a repeater to another network | While powered on, hold the tiny `BOOT` button (`B`) for **5 full seconds** and release—yellow LED blinks again, ready for fresh setup. |
 | Finished testing T8 on this board—can I turn it into T3? | Yes! Plug it back into your computer, click Install on card T3, check `Erase device`, and it becomes a T3 node in 1 minute. |

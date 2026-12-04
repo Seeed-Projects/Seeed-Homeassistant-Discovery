@@ -95,6 +95,9 @@ static void on_zb_switch_cmd(const char *id, bool state, void *ctx)
     (void)id;
     int slot = (int)(intptr_t)ctx;
     if (!s_zb_ready || slot < 0 || slot >= MAX_ZB_DEVICES || !s_devs[slot].used) {
+        if (slot >= 0 && slot < MAX_ZB_DEVICES && s_devs[slot].idx_sw >= 0) {
+            c5_ha_set_switch_state(s_devs[slot].idx_sw, false);
+        }
         return;
     }
     zb_dev_t *d = &s_devs[slot];
@@ -519,12 +522,16 @@ static void on_permit_join_switch(const char *id, bool state, void *ctx)
     (void)id;
     (void)ctx;
     if (!s_zb_ready) {
+        c5_ha_set_sensor_text(s_idx_last, "Zigbee stack starting, retry in 2s", NULL);
         c5_ha_set_switch_state(s_sw_permit, false);
         return;
     }
-    uint8_t duration = state ? PERMIT_JOIN_SEC : 0;
     esp_zb_lock_acquire(portMAX_DELAY);
-    esp_zb_bdb_open_network(duration);
+    if (state) {
+        esp_zb_bdb_open_network(PERMIT_JOIN_SEC);
+    } else {
+        esp_zb_bdb_close_network();
+    }
     esp_zb_lock_release();
     s_permit_until_us = state ? (esp_timer_get_time() + (int64_t)PERMIT_JOIN_SEC * 1000000LL) : 0;
     c5_ha_set_led_override(state ? 2 : -1);
@@ -625,6 +632,7 @@ static void zigbee_task(void *pv)
 
 void app_main(void)
 {
+    esp_coex_wifi_i154_enable();
     const c5_ha_config_t cfg = {
         .role_slug = "zigbee",
         .friendly_name = "XIAO C5 5G Zigbee Gateway",
@@ -641,17 +649,22 @@ void app_main(void)
 
     load_devices_nvs();
     c5_ha_set_sensor_float(s_idx_cnt, (float)count_paired_devs());
-    c5_ha_set_sensor_text(s_idx_last, "Starting Zigbee 3.0 stack...", NULL);
+    c5_ha_set_sensor_text(s_idx_last, "Waiting for Wi-Fi connection...", NULL);
 
-    esp_zb_platform_config_t plat = {
-        .radio_config = {.radio_mode = ZB_RADIO_MODE_NATIVE},
-        .host_config = {.host_connection_mode = ZB_HOST_CONNECTION_MODE_NONE},
-    };
-    ESP_ERROR_CHECK(esp_zb_platform_config(&plat));
-    esp_coex_wifi_i154_enable();
-    xTaskCreate(zigbee_task, "zb_gw", 8192, NULL, 5, NULL);
-
+    // Start Zigbee after Wi-Fi associates so initial provisioning has exclusive radio access.
+    bool zb_started = false;
     for (;;) {
+        if (!zb_started && c5_ha_is_wifi_connected()) {
+            esp_zb_platform_config_t plat = {
+                .radio_config = {.radio_mode = ZB_RADIO_MODE_NATIVE},
+                .host_config = {.host_connection_mode = ZB_HOST_CONNECTION_MODE_NONE},
+            };
+            ESP_ERROR_CHECK(esp_zb_platform_config(&plat));
+            esp_coex_wifi_i154_enable();
+            xTaskCreate(zigbee_task, "zb_gw", 8192, NULL, 5, NULL);
+            zb_started = true;
+            c5_ha_set_sensor_text(s_idx_last, "Starting Zigbee 3.0 stack...", NULL);
+        }
         vTaskDelay(pdMS_TO_TICKS(1000));
         if (s_permit_until_us > 0 && esp_timer_get_time() >= s_permit_until_us) {
             s_permit_until_us = 0;

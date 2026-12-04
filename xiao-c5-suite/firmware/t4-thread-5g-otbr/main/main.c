@@ -131,69 +131,80 @@ void app_main(void)
     s_idx_rloc    = c5_ha_add_text_sensor("thread_rloc16", "Thread RLOC16", "mdi:identifier");
     s_idx_ch      = c5_ha_add_sensor("thread_channel", "Thread Channel", NULL, "", 0, "mdi:radio-tower");
 
-    esp_openthread_set_backbone_netif(c5_ha_get_sta_netif());
-    esp_openthread_config_t ot_cfg = {
-        .netif_config = ESP_NETIF_DEFAULT_OPENTHREAD(),
-        .platform_config = {
-            .radio_config = {
-                .radio_mode = RADIO_MODE_NATIVE,
-            },
-            .host_config = {
-                .host_connection_mode = HOST_CONNECTION_MODE_NONE,
-            },
-            .port_config = {
-                .storage_partition_name = "nvs",
-                .netif_queue_size = 10,
-                .task_queue_size = 10,
-            },
-        },
-    };
-    ESP_ERROR_CHECK(esp_openthread_start(&ot_cfg));
-
-    otInstance *ot = esp_openthread_get_instance();
-    esp_openthread_lock_acquire(portMAX_DELAY);
-    esp_ieee802154_set_txpower(20);
-    otOperationalDataset ds;
-    if (otDatasetGetActive(ot, &ds) != OT_ERROR_NONE) {
-        if (otDatasetCreateNewNetwork(ot, &ds) == OT_ERROR_NONE) {
-            ds.mChannel = 25;
-            ds.mComponents.mIsChannelPresent = true;
-            snprintf(ds.mNetworkName.m8, sizeof(ds.mNetworkName.m8), "XIAO-C5-Thread");
-            ds.mComponents.mIsNetworkNamePresent = true;
-            otDatasetSetActive(ot, &ds);
-        }
-    }
-    otIp6SetEnabled(ot, true);
-    otThreadSetEnabled(ot, true);
-    esp_openthread_lock_release();
-
+    bool ot_started = false;
     bool br_started = false;
+    otInstance *ot = NULL;
     for (;;) {
-        if (!br_started && c5_ha_is_wifi_connected()) {
+        if (!ot_started && c5_ha_is_wifi_connected()) {
+            esp_openthread_set_backbone_netif(c5_ha_get_sta_netif());
+            esp_openthread_config_t ot_cfg = {
+                .netif_config = ESP_NETIF_DEFAULT_OPENTHREAD(),
+                .platform_config = {
+                    .radio_config = {
+                        .radio_mode = RADIO_MODE_NATIVE,
+                    },
+                    .host_config = {
+                        .host_connection_mode = HOST_CONNECTION_MODE_NONE,
+                    },
+                    .port_config = {
+                        .storage_partition_name = "nvs",
+                        .netif_queue_size = 10,
+                        .task_queue_size = 10,
+                    },
+                },
+            };
+            ESP_ERROR_CHECK(esp_openthread_start(&ot_cfg));
+            ot = esp_openthread_get_instance();
             esp_openthread_lock_acquire(portMAX_DELAY);
+            esp_ieee802154_set_txpower(20);
+            otOperationalDataset ds;
+            if (otDatasetGetActive(ot, &ds) != OT_ERROR_NONE) {
+                if (otDatasetCreateNewNetwork(ot, &ds) == OT_ERROR_NONE) {
+                    ds.mChannel = 25;
+                    ds.mComponents.mIsChannelPresent = true;
+                    snprintf(ds.mNetworkName.m8, sizeof(ds.mNetworkName.m8), "XIAO-C5-Thread");
+                    ds.mComponents.mIsNetworkNamePresent = true;
+                    otDatasetSetActive(ot, &ds);
+                }
+            }
+            otIp6SetEnabled(ot, true);
+            otThreadSetEnabled(ot, true);
             if (esp_openthread_border_router_init() == ESP_OK) {
                 br_started = true;
                 ESP_LOGI(TAG, "5 GHz OpenThread Border Router active");
             }
             esp_openthread_lock_release();
             esp_coex_wifi_i154_enable();
+            ot_started = true;
         }
 
-        esp_openthread_lock_acquire(portMAX_DELAY);
-        otDeviceRole role = otThreadGetDeviceRole(ot);
-        uint8_t ch = otLinkGetChannel(ot);
-        uint16_t rloc = otThreadGetRloc16(ot);
-        const char *nn = otThreadGetNetworkName(ot);
-        char rloc_s[12];
-        snprintf(rloc_s, sizeof(rloc_s), "0x%04X", rloc);
-        char nn_s[24];
-        snprintf(nn_s, sizeof(nn_s), "%s", nn ? nn : "XIAO-C5-Thread");
-        esp_openthread_lock_release();
+        if (ot_started && ot) {
+            if (!br_started && c5_ha_is_wifi_connected()) {
+                esp_openthread_lock_acquire(portMAX_DELAY);
+                if (esp_openthread_border_router_init() == ESP_OK) {
+                    br_started = true;
+                    ESP_LOGI(TAG, "5 GHz OpenThread Border Router active");
+                }
+                esp_openthread_lock_release();
+            }
+            esp_openthread_lock_acquire(portMAX_DELAY);
+            otDeviceRole role = otThreadGetDeviceRole(ot);
+            uint8_t ch = otLinkGetChannel(ot);
+            uint16_t rloc = otThreadGetRloc16(ot);
+            const char *nn = otThreadGetNetworkName(ot);
+            char rloc_s[12];
+            snprintf(rloc_s, sizeof(rloc_s), "0x%04X", rloc);
+            char nn_s[24];
+            snprintf(nn_s, sizeof(nn_s), "%s", nn ? nn : "XIAO-C5-Thread");
+            esp_openthread_lock_release();
 
-        c5_ha_set_sensor_text(s_idx_role, role_str(role), NULL);
-        c5_ha_set_sensor_text(s_idx_netname, nn_s, NULL);
-        c5_ha_set_sensor_text(s_idx_rloc, rloc_s, NULL);
-        c5_ha_set_sensor_float(s_idx_ch, (float)ch);
-        vTaskDelay(pdMS_TO_TICKS(5000));
+            c5_ha_set_sensor_text(s_idx_role, role_str(role), NULL);
+            c5_ha_set_sensor_text(s_idx_netname, nn_s, NULL);
+            c5_ha_set_sensor_text(s_idx_rloc, rloc_s, NULL);
+            c5_ha_set_sensor_float(s_idx_ch, (float)ch);
+        } else {
+            c5_ha_set_sensor_text(s_idx_role, "waiting_wifi", NULL);
+        }
+        vTaskDelay(pdMS_TO_TICKS(2000));
     }
 }
