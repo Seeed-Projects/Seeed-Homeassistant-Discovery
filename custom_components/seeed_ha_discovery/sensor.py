@@ -66,6 +66,7 @@ from .const import (
     CONNECTION_TYPE_BLE,
     CONNECTION_TYPE_WIFI,
 )
+from .zigbee import zigbee_entity_device_info
 
 # 创建日志记录器
 _LOGGER = logging.getLogger(__name__)
@@ -319,8 +320,12 @@ class SeeedHASensor(CoordinatorEntity, SensorEntity):
         这个属性定义了设备在 HA 设备页面的显示信息。
         同一设备的所有实体共享相同的设备信息。
         """
-        device_data = self.coordinator.device.device_info
+        device = self.coordinator.device
+        device_data = device.device_info
         entry_data = self._entry.data
+        config = device.entities.get(self._entity_id, self._entity_config)
+        if info := zigbee_entity_device_info(device, entry_data.get(CONF_DEVICE_ID, ""), config):
+            return info
         
         # 获取设备 IP 地址 | Get device IP address
         host = entry_data.get("host", "")

@@ -130,6 +130,7 @@ class SeeedHADevice:
         # 设备上报的实体数据
         # 格式: {entity_id: {type, name, state, unit, ...}}
         self._entities: dict[str, dict[str, Any]] = {}
+        self._subdevices: dict[str, dict[str, Any]] = {}
 
         # 设备基本信息（型号、版本等）
         self._device_info: dict[str, Any] = {}
@@ -181,6 +182,10 @@ class SeeedHADevice:
         Return discovered entities.
         """
         return self._entities
+
+    @property
+    def subdevices(self) -> dict[str, dict[str, Any]]:
+        return self._subdevices
 
     def add_state_callback(
         self, callback: Callable[[dict[str, Any]], None]
@@ -501,6 +506,12 @@ class SeeedHADevice:
             # 格式: {type: "discovery", entities: [{id, name, type, unit, ...}, ...]}
             # Format: {type: "discovery", entities: [{id, name, type, unit, ...}, ...]}
             entities = data.get("entities", [])
+            if isinstance(children := data.get("subdevices"), list):
+                self._subdevices = {
+                    child["id"]: child
+                    for child in children
+                    if isinstance(child, dict) and isinstance(child.get("id"), str)
+                }
 
             # 收到实体发现 | Received entity discovery
             _LOGGER.info("Received entity discovery: %d entities", len(entities))

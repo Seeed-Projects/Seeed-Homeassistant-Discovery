@@ -55,6 +55,8 @@ void c5_ha_set_sensor_float_attrs(int idx, float value, const char *attrs_json_o
 void c5_ha_set_sensor_text(int idx, const char *text, const char *attrs_json_obj);
 void c5_ha_set_switch_state(int idx, bool state);
 void c5_ha_broadcast_discovery(void);
+void c5_ha_register_subdevice(const char *id, const char *entity_prefix,
+                              const char *name, const char *model, const char *manufacturer);
 
 esp_err_t c5_ha_send_entity_action(const char *action, const char *ha_entity_id);
 

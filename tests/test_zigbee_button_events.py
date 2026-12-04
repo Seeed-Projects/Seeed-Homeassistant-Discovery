@@ -58,10 +58,12 @@ def load_event_platform():
         module.__dict__.update(values)
         modules[name] = module
     with patch.dict(sys.modules, modules):
-        return importlib.import_module(f"{package.__name__}.event")
+        event = importlib.import_module(f"{package.__name__}.event")
+        zigbee = importlib.import_module(f"{package.__name__}.zigbee")
+        return event, zigbee
 
 
-EVENT = load_event_platform()
+EVENT, ZIGBEE = load_event_platform()
 SOURCE = "zb_AB12_action"
 SECOND_SOURCE = "zb_C891_action"
 
@@ -69,6 +71,7 @@ SECOND_SOURCE = "zb_C891_action"
 class FakeGateway:
     def __init__(self) -> None:
         self.entities = {}
+        self.subdevices = {}
         self.device_info = {"name": "XIAO C5 5G Zigbee Gateway"}
         self.connected = True
         self.discovery_callbacks = []
@@ -164,3 +167,66 @@ class ZigbeeButtonEventTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.gateway.discovery_callbacks, [])
         self.gateway.report("double", 4)
         self.assertEqual(first.writes, 1)
+
+    async def test_devices_keep_their_own_cards_and_existing_entity_ids(self) -> None:
+        first_ieee = "00124B0000000011"
+        second_ieee = "00124B0000000022"
+        battery_source = "zb_AB12_batt"
+        self.gateway.subdevices = {
+            first_ieee: {"name": "SONOFF SNZB-01P", "model": "SNZB-01P"},
+            second_ieee: {"name": "SONOFF SNZB-01P", "model": "SNZB-01P"},
+        }
+        self.gateway.entities = {
+            SOURCE: {"type": "sensor", "subdevice_id": first_ieee},
+            SECOND_SOURCE: {"type": "sensor", "subdevice_id": second_ieee},
+            battery_source: {"type": "sensor", "subdevice_id": first_ieee},
+            "permit_join": {"type": "switch"},
+        }
+        await self.setup_platform()
+        first, second = self.buttons
+        first_id = next(iter(first.device_info["identifiers"]))[1]
+        second_id = next(iter(second.device_info["identifiers"]))[1]
+        self.assertNotEqual(first_id, second_id)
+        self.assertEqual(first.device_info["via_device"], (EVENT.DOMAIN, "gateway-1"))
+        self.assertEqual(
+            ZIGBEE.zigbee_entity_device_info(
+                self.gateway, "gateway-1", self.gateway.entities[battery_source]
+            )["identifiers"],
+            first.device_info["identifiers"],
+        )
+
+        registered = {}
+        moved = {}
+
+        def register_device(**info):
+            identifier = next(iter(info["identifiers"]))[1]
+            registered[identifier] = info
+            return SimpleNamespace(id=identifier)
+
+        existing_ids = {
+            ("sensor", f"gateway-1_{battery_source}"): "sensor.old_battery",
+            ("event", f"gateway-1_{SOURCE}"): "event.old_button",
+            ("switch", "gateway-1_permit_join"): "switch.gateway_join",
+        }
+        device_registry = SimpleNamespace(
+            async_get=lambda _hass: SimpleNamespace(async_get_or_create=register_device)
+        )
+        entity_registry = SimpleNamespace(
+            async_get=lambda _hass: SimpleNamespace(
+                async_get_entity_id=lambda domain, _platform, uid: existing_ids.get((domain, uid)),
+                async_get=lambda _id: SimpleNamespace(
+                    config_entry_id=self.entry.entry_id, device_id="gateway-1"
+                ),
+                async_update_entity=lambda entity_id, *, device_id: moved.update({entity_id: device_id}),
+            )
+        )
+        helpers = ModuleType("homeassistant.helpers")
+        helpers.device_registry = device_registry
+        helpers.entity_registry = entity_registry
+        with patch.dict(sys.modules, {"homeassistant.helpers": helpers}):
+            ZIGBEE.sync_zigbee_devices(self.hass, self.entry, self.gateway)
+
+        self.assertEqual(set(registered), {"gateway-1", first_id, second_id})
+        self.assertEqual(
+            moved, {"sensor.old_battery": first_id, "event.old_button": first_id}
+        )

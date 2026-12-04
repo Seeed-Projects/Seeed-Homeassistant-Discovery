@@ -84,10 +84,11 @@
      - 在 HA 的 `XIAO C5 5G Zigbee Gateway` 设备页打开 **`Permit Join (10 min)`（允许入网）**。也可以点 **`Visit`**，从板子本地网页打开同一个开关。黄灯闪烁时，网关开放 10 分钟入网窗口。
      - 让子设备进入配对模式。SONOFF SNZB-01P 的配网键在后盖内，长按 5 秒，红灯慢闪后松手。红灯常亮约 3 秒后熄灭表示按钮已入网。
      - 网关收到入网通知后，**`Paired Zigbee Devices`** 计入该设备，**`Last Zigbee Event`** 显示 `Joined 0x…`。随后网关读取型号并添加对应的开关或传感器。看到 `SNZB-01P actions ready` 后，按正面大键，在该按钮的 **`Action`** 实体中查看 `single`、`double` 或 `long`。
-  4. **接入 Home Assistant 自动化**
-     - 在 **设置 → 设备与服务 → Seeed HA Discovery → XIAO C5 5G Zigbee Gateway** 的传感器和控制区域可找到已识别子设备的实体。将实体的显示名称设置为易于搜索的型号或房间名，即可在自动化编辑器中选用它。
-     - 从 Seeed HA Discovery 3.10.4 起，无线按钮会在网关设备页提供 **`Button`** 事件实体。每次按键都会更新该实体的时间戳，连续执行同一种动作也会逐次更新。在自动化中为这个事件实体添加**状态**触发器。用 `event_type` 区分单击（`single_press`）、多击（`multi_press`）和长按（`long_press_start`）。双击的 `press_count` 为 `2`。温湿度等数值可用**数值状态**触发器，开关或门磁可按状态变化触发。
+  4. **查看子设备并接入自动化**
+     - 使用 T1 固件 1.0.4 和 Seeed HA Discovery 3.10.5 或更新版本。在 **设置 → 设备与服务 → Seeed HA Discovery → 设备** 中可找到每个 Zigbee 子设备的独立卡片，卡片显示它经由 T1 网关连接。更新时，旧的按键、传感器和开关实体会移到对应卡片，并保留原有实体 ID。
+     - 无线按钮卡片包含 **`Button`** 事件实体。每次按键都会更新时间戳，连续执行同一种动作也会逐次更新。在自动化中为这个实体添加**状态**触发器。用 `event_type` 区分单击（`single_press`）、多击（`multi_press`）和长按（`long_press_start`）。双击的 `press_count` 为 `2`。温湿度等数值可用**数值状态**触发器，开关或门磁可按状态变化触发。
      - 复测 SNZB-01P 时，可在 **开发者工具 → 状态** 查看动作实体的 `single_count`、`double_count` 和 `long_count`。这三项分别记录网关自启动以来收到的单击、双击和长按次数，`lqi` 是最近一次收到动作时的 Zigbee 链路质量。
+     - 电池设备入网或唤醒时，网关读取设备支持的剩余电量和电压。首次使用或更新 T1 后，按一下 SNZB-01P 的正面大键可唤醒它，电池读数在收到设备回复后显示在按钮卡片中。
 - **进阶可选（已有 Zigbee2MQTT 的重度玩家）**：如果你家里已有大量冷门杂牌设备并习惯使用 Zigbee2MQTT，可展开烧录页 T1 卡片底部的折叠栏，改刷内置的 **USB Zigbee2MQTT 接收棒版** 插到 HA 主机 USB 口使用。
 
 ---

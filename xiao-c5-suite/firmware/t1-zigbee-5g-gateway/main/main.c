@@ -22,6 +22,8 @@
 #define PERMIT_RENEW_SEC   240
 #define DISCOVERY_ATTEMPTS 3
 #define DISCOVERY_RETRY_MS 5000
+#define BATTERY_RETRY_US   (30000000LL)
+#define BATTERY_REFRESH_US (3600000000LL)
 #define NVS_NS             "zb_gw"
 #define SONOFF_BUTTON      "SNZB-01P"
 
@@ -35,14 +37,20 @@
 #define CAP_IAS            (1U << 6)
 #define CAP_BATT           (1U << 7)
 #define CAP_ACTION         (1U << 8)
+#define CAP_BATT_VOLTAGE   (1U << 9)
 
 typedef struct {
     bool used;
     uint16_t short_addr;
+    uint16_t entity_tag;
     uint8_t endpoint;
     esp_zb_ieee_addr_t ieee;
     uint16_t caps;
     char model[24];
+    char manufacturer[24];
+    uint8_t battery_endpoint;
+    int64_t last_battery_read_us;
+    bool battery_received;
     int64_t last_join_us;
     uint8_t discovery_attempts;
     bool discovery_complete;
@@ -61,6 +69,7 @@ typedef struct {
     int idx_occ;
     int idx_ias;
     int idx_batt;
+    int idx_batt_voltage;
     int idx_act;
 } zb_dev_t;
 
@@ -73,6 +82,13 @@ typedef struct {
     char model[24];
 } zb_dev_store_t;
 
+typedef struct {
+    zb_dev_store_t device;
+    uint16_t entity_tag;
+    uint8_t battery_endpoint;
+    char manufacturer[24];
+} zb_dev_store_v2_t;
+
 static zb_dev_t s_devs[MAX_ZB_DEVICES];
 static int s_sw_permit = -1;
 static int s_idx_ch = -1;
@@ -84,23 +100,27 @@ static int64_t s_permit_refresh_us;
 
 static void save_devices_nvs(void)
 {
-    zb_dev_store_t blob[MAX_ZB_DEVICES];
+    zb_dev_store_v2_t blob[MAX_ZB_DEVICES];
     memset(blob, 0, sizeof(blob));
     int count = 0;
     for (int i = 0; i < MAX_ZB_DEVICES; ++i) {
         if (!s_devs[i].used) continue;
-        blob[count].short_addr = s_devs[i].short_addr;
-        blob[count].endpoint = s_devs[i].endpoint;
-        blob[count].caps = s_devs[i].caps;
-        memcpy(blob[count].ieee, s_devs[i].ieee, sizeof(esp_zb_ieee_addr_t));
-        snprintf(blob[count].model, sizeof(blob[count].model), "%s", s_devs[i].model);
+        const zb_dev_t *d = &s_devs[i];
+        zb_dev_store_v2_t *stored = &blob[count];
+        stored->device.short_addr = d->short_addr;
+        stored->device.endpoint = d->endpoint;
+        stored->device.caps = d->caps;
+        memcpy(stored->device.ieee, d->ieee, sizeof(esp_zb_ieee_addr_t));
+        snprintf(stored->device.model, sizeof(stored->device.model), "%s", d->model);
+        stored->entity_tag = d->entity_tag;
+        stored->battery_endpoint = d->battery_endpoint;
+        snprintf(stored->manufacturer, sizeof(stored->manufacturer), "%s", d->manufacturer);
         count++;
     }
     nvs_handle_t h;
     if (nvs_open(NVS_NS, NVS_READWRITE, &h) == ESP_OK) {
-        nvs_set_u8(h, "cnt", (uint8_t)count);
         if (count > 0) {
-            nvs_set_blob(h, "devs", blob, sizeof(zb_dev_store_t) * count);
+            nvs_set_blob(h, "devs_v2", blob, sizeof(blob[0]) * count);
         }
         nvs_commit(h);
         nvs_close(h);
@@ -111,7 +131,8 @@ static void on_zb_switch_cmd(const char *id, bool state, void *ctx)
 {
     (void)id;
     int slot = (int)(intptr_t)ctx;
-    if (!s_zb_ready || slot < 0 || slot >= MAX_ZB_DEVICES || !s_devs[slot].used) {
+    if (!s_zb_ready || slot < 0 || slot >= MAX_ZB_DEVICES ||
+        !s_devs[slot].used || s_devs[slot].short_addr >= 0xFFF8) {
         if (slot >= 0 && slot < MAX_ZB_DEVICES && s_devs[slot].idx_sw >= 0) {
             c5_ha_set_switch_state(s_devs[slot].idx_sw, false);
         }
@@ -131,16 +152,38 @@ static void on_zb_switch_cmd(const char *id, bool state, void *ctx)
     c5_ha_set_switch_state(d->idx_sw, state);
 }
 
-static void dev_tag(const zb_dev_t *d, char *out, size_t cap)
+static bool has_ieee_address(const uint8_t *ieee)
 {
-    snprintf(out, cap, "%04X", d->short_addr);
+    static const esp_zb_ieee_addr_t empty = {0};
+    return ieee && memcmp(ieee, empty, sizeof(empty)) != 0;
+}
+
+static void publish_subdevice(const zb_dev_t *d)
+{
+    if (!has_ieee_address(d->ieee)) return;
+
+    char id[17], prefix[9], name[64];
+    for (size_t i = 0; i < sizeof(d->ieee); ++i) {
+        snprintf(id + 2 * i, 3, "%02X", d->ieee[sizeof(d->ieee) - 1 - i]);
+    }
+    snprintf(prefix, sizeof(prefix), "zb_%04X_", d->entity_tag);
+    const char *manufacturer = strcmp(d->model, SONOFF_BUTTON) == 0 ? "SONOFF" : d->manufacturer;
+    if (d->model[0] && manufacturer[0]) {
+        snprintf(name, sizeof(name), "%s %s", manufacturer, d->model);
+    } else if (d->model[0]) {
+        snprintf(name, sizeof(name), "%s", d->model);
+    } else {
+        snprintf(name, sizeof(name), "Zigbee Device %04X", d->entity_tag);
+    }
+    c5_ha_register_subdevice(id, prefix, name, d->model, manufacturer);
 }
 
 static void ensure_cap_entity(int slot, uint16_t cap)
 {
     zb_dev_t *d = &s_devs[slot];
+    publish_subdevice(d);
     char tag[8], id[36], nm[44];
-    dev_tag(d, tag, sizeof(tag));
+    snprintf(tag, sizeof(tag), "%04X", d->entity_tag);
 
     if ((cap & CAP_ONOFF) && d->idx_sw < 0) {
         snprintf(id, sizeof(id), "zb_%s_sw", tag);
@@ -182,6 +225,11 @@ static void ensure_cap_entity(int slot, uint16_t cap)
         snprintf(nm, sizeof(nm), "ZB %s Battery", tag);
         d->idx_batt = c5_ha_add_sensor(id, nm, "battery", "%", 0, "mdi:battery");
     }
+    if ((cap & CAP_BATT_VOLTAGE) && d->idx_batt_voltage < 0) {
+        snprintf(id, sizeof(id), "zb_%s_batt_v", tag);
+        snprintf(nm, sizeof(nm), "ZB %s Battery Voltage", tag);
+        d->idx_batt_voltage = c5_ha_add_sensor(id, nm, "voltage", "V", 1, "mdi:battery");
+    }
     if ((cap & CAP_ACTION) && d->idx_act < 0) {
         snprintf(id, sizeof(id), "zb_%s_action", tag);
         const char *label = strcmp(d->model, SONOFF_BUTTON) == 0 ? SONOFF_BUTTON : "ZB";
@@ -194,29 +242,70 @@ static void ensure_cap_entity(int slot, uint16_t cap)
     }
 }
 
+static uint16_t available_entity_tag(uint16_t preferred)
+{
+    uint16_t tag = (preferred > 0 && preferred < 0xFFF8) ? preferred : 1;
+    for (;;) {
+        bool used = false;
+        for (int i = 0; i < MAX_ZB_DEVICES; ++i) {
+            if (s_devs[i].used && s_devs[i].entity_tag == tag) {
+                used = true;
+                break;
+            }
+        }
+        if (!used) return tag;
+        if (++tag >= 0xFFF8) tag = 1;
+    }
+}
+
 static int find_or_alloc_dev(uint16_t short_addr, const esp_zb_ieee_addr_t ieee)
 {
-    for (int i = 0; i < MAX_ZB_DEVICES; ++i) {
-        if (!s_devs[i].used) continue;
-        if (ieee && memcmp(s_devs[i].ieee, ieee, sizeof(esp_zb_ieee_addr_t)) == 0) {
-            s_devs[i].short_addr = short_addr;
-            return i;
+    if (!ieee && (short_addr == 0 || short_addr >= 0xFFF8)) return -1;
+    esp_zb_ieee_addr_t resolved = {0};
+    if (!ieee && short_addr < 0xFFF8 && esp_zb_ieee_address_by_short(short_addr, resolved) == ESP_OK) {
+        ieee = resolved;
+    }
+    bool ieee_known = has_ieee_address(ieee);
+    int match = -1;
+    if (ieee_known) {
+        for (int i = 0; i < MAX_ZB_DEVICES; ++i) {
+            if (s_devs[i].used && memcmp(s_devs[i].ieee, ieee, sizeof(resolved)) == 0) {
+                match = i;
+                break;
+            }
         }
-        if (s_devs[i].short_addr == short_addr) {
-            if (ieee) memcpy(s_devs[i].ieee, ieee, sizeof(esp_zb_ieee_addr_t));
-            return i;
+    }
+    for (int i = 0; i < MAX_ZB_DEVICES && short_addr < 0xFFF8; ++i) {
+        if (i == match || !s_devs[i].used || s_devs[i].short_addr != short_addr) continue;
+        if (match < 0 && (!ieee_known || !has_ieee_address(s_devs[i].ieee))) {
+            match = i;
+        } else if (ieee_known) {
+            s_devs[i].short_addr = 0xFFFF;
         }
+    }
+    if (match >= 0) {
+        zb_dev_t *d = &s_devs[match];
+        d->short_addr = short_addr;
+        if (ieee_known && !has_ieee_address(d->ieee)) {
+            memcpy(d->ieee, ieee, sizeof(resolved));
+            publish_subdevice(d);
+            save_devices_nvs();
+        }
+        return match;
     }
     for (int i = 0; i < MAX_ZB_DEVICES; ++i) {
         if (!s_devs[i].used) {
+            uint16_t tag = available_entity_tag(short_addr);
             memset(&s_devs[i], 0, sizeof(s_devs[i]));
             s_devs[i].used = true;
             s_devs[i].short_addr = short_addr;
+            s_devs[i].entity_tag = tag;
             s_devs[i].endpoint = 1;
             if (ieee) memcpy(s_devs[i].ieee, ieee, sizeof(esp_zb_ieee_addr_t));
             s_devs[i].idx_sw = s_devs[i].idx_temp = s_devs[i].idx_hum = -1;
             s_devs[i].idx_press = s_devs[i].idx_illum = s_devs[i].idx_occ = -1;
             s_devs[i].idx_ias = s_devs[i].idx_batt = s_devs[i].idx_act = -1;
+            s_devs[i].idx_batt_voltage = -1;
             return i;
         }
     }
@@ -232,24 +321,43 @@ static int count_paired_devs(void)
     return n;
 }
 
+static void restore_device(const zb_dev_store_t *stored, uint16_t tag,
+                           uint8_t battery_endpoint, const char *manufacturer)
+{
+    int slot = find_or_alloc_dev(stored->short_addr, stored->ieee);
+    if (slot < 0) return;
+
+    zb_dev_t *d = &s_devs[slot];
+    if (tag) d->entity_tag = tag;
+    d->endpoint = stored->endpoint ? stored->endpoint : 1;
+    d->battery_endpoint = battery_endpoint;
+    snprintf(d->model, sizeof(d->model), "%.*s", (int)sizeof(stored->model) - 1, stored->model);
+    snprintf(d->manufacturer, sizeof(d->manufacturer), "%.*s", (int)sizeof(d->manufacturer) - 1, manufacturer);
+    d->caps = stored->caps;
+    if (strcmp(d->model, SONOFF_BUTTON) == 0) d->caps |= CAP_ACTION;
+    publish_subdevice(d);
+    if (d->caps) ensure_cap_entity(slot, d->caps);
+}
+
 static void load_devices_nvs(void)
 {
     nvs_handle_t h;
     if (nvs_open(NVS_NS, NVS_READONLY, &h) != ESP_OK) return;
-    uint8_t count = 0;
-    if (nvs_get_u8(h, "cnt", &count) == ESP_OK && count > 0) {
-        if (count > MAX_ZB_DEVICES) count = MAX_ZB_DEVICES;
-        zb_dev_store_t blob[MAX_ZB_DEVICES];
-        size_t sz = sizeof(zb_dev_store_t) * count;
-        if (nvs_get_blob(h, "devs", blob, &sz) == ESP_OK) {
-            for (int i = 0; i < count; ++i) {
-                int slot = find_or_alloc_dev(blob[i].short_addr, blob[i].ieee);
-                if (slot >= 0) {
-                    s_devs[slot].endpoint = blob[i].endpoint ? blob[i].endpoint : 1;
-                    snprintf(s_devs[slot].model, sizeof(s_devs[slot].model), "%s", blob[i].model);
-                    s_devs[slot].caps = blob[i].caps;
-                    if (blob[i].caps) ensure_cap_entity(slot, blob[i].caps);
-                }
+    union {
+        zb_dev_store_t legacy[MAX_ZB_DEVICES];
+        zb_dev_store_v2_t current[MAX_ZB_DEVICES];
+    } blob;
+    size_t size = sizeof(blob.current);
+    if (nvs_get_blob(h, "devs_v2", blob.current, &size) == ESP_OK && size % sizeof(blob.current[0]) == 0) {
+        for (size_t i = 0; i < size / sizeof(blob.current[0]); ++i) {
+            const zb_dev_store_v2_t *stored = &blob.current[i];
+            restore_device(&stored->device, stored->entity_tag, stored->battery_endpoint, stored->manufacturer);
+        }
+    } else {
+        size = sizeof(blob.legacy);
+        if (nvs_get_blob(h, "devs", blob.legacy, &size) == ESP_OK && size % sizeof(blob.legacy[0]) == 0) {
+            for (size_t i = 0; i < size / sizeof(blob.legacy[0]); ++i) {
+                restore_device(&blob.legacy[i], 0, 0, "");
             }
         }
     }
@@ -302,7 +410,8 @@ static void on_button_bound(esp_zb_zdp_status_t status, void *ctx)
 static void bind_button_actions(int slot, uint8_t endpoint)
 {
     zb_dev_t *d = &s_devs[slot];
-    if (d->action_binding || d->action_bound) return;
+    if (d->action_binding || d->action_bound || d->short_addr >= 0xFFF8 ||
+        !has_ieee_address(d->ieee)) return;
     d->action_endpoint = endpoint;
     d->action_binding = true;
     request_cluster_binding(d, endpoint, ESP_ZB_ZCL_CLUSTER_ID_ON_OFF,
@@ -332,18 +441,43 @@ static void write_ias_cie_address(const zb_dev_t *d)
     esp_zb_zcl_write_attr_cmd_req(&req);
 }
 
-static void read_basic_model(const zb_dev_t *d)
+static void read_attributes(const zb_dev_t *d, uint8_t endpoint, uint16_t cluster,
+                            uint16_t *attrs, uint8_t count)
 {
-    static uint16_t attrs[] = {ESP_ZB_ZCL_ATTR_BASIC_MODEL_IDENTIFIER_ID};
     esp_zb_zcl_read_attr_cmd_t req = {0};
     req.zcl_basic_cmd.dst_addr_u.addr_short = d->short_addr;
-    req.zcl_basic_cmd.dst_endpoint = d->endpoint;
+    req.zcl_basic_cmd.dst_endpoint = endpoint;
     req.zcl_basic_cmd.src_endpoint = GW_ENDPOINT;
     req.address_mode = ESP_ZB_APS_ADDR_MODE_16_ENDP_PRESENT;
-    req.clusterID = ESP_ZB_ZCL_CLUSTER_ID_BASIC;
-    req.attr_number = 1;
+    req.clusterID = cluster;
+    req.attr_number = count;
     req.attr_field = attrs;
     esp_zb_zcl_read_attr_cmd_req(&req);
+}
+
+static void read_basic_model(const zb_dev_t *d)
+{
+    static uint16_t attrs[] = {
+        ESP_ZB_ZCL_ATTR_BASIC_MODEL_IDENTIFIER_ID,
+        ESP_ZB_ZCL_ATTR_BASIC_MANUFACTURER_NAME_ID,
+    };
+    read_attributes(d, d->endpoint, ESP_ZB_ZCL_CLUSTER_ID_BASIC, attrs, 2);
+}
+
+static void request_battery_read(zb_dev_t *d)
+{
+    if (!(d->caps & CAP_BATT) || d->short_addr >= 0xFFF8) return;
+    int64_t now = esp_timer_get_time();
+    int64_t interval = d->battery_received ? BATTERY_REFRESH_US : BATTERY_RETRY_US;
+    if (d->last_battery_read_us && now - d->last_battery_read_us < interval) return;
+
+    static uint16_t attrs[] = {
+        ESP_ZB_ZCL_ATTR_POWER_CONFIG_BATTERY_PERCENTAGE_REMAINING_ID,
+        ESP_ZB_ZCL_ATTR_POWER_CONFIG_BATTERY_VOLTAGE_ID,
+    };
+    uint8_t endpoint = d->battery_endpoint ? d->battery_endpoint : d->endpoint;
+    read_attributes(d, endpoint, ESP_ZB_ZCL_CLUSTER_ID_POWER_CONFIG, attrs, 2);
+    d->last_battery_read_us = now;
 }
 
 static void simple_desc_cb(esp_zb_zdp_status_t status, esp_zb_af_simple_desc_1_1_t *desc, void *user_ctx)
@@ -397,6 +531,7 @@ static void simple_desc_cb(esp_zb_zdp_status_t status, esp_zb_af_simple_desc_1_1
                 break;
             case ESP_ZB_ZCL_CLUSTER_ID_POWER_CONFIG:
                 caps |= CAP_BATT;
+                d->battery_endpoint = desc->endpoint;
                 bind_cluster_to_gw(d, cid);
                 break;
             case ESP_ZB_ZCL_CLUSTER_ID_MULTI_VALUE:
@@ -411,6 +546,7 @@ static void simple_desc_cb(esp_zb_zdp_status_t status, esp_zb_af_simple_desc_1_1
         ensure_cap_entity(slot, caps);
     }
     read_basic_model(d);
+    if (caps & CAP_BATT) request_battery_read(d);
 }
 
 static void active_ep_cb(esp_zb_zdp_status_t status, uint8_t ep_count, uint8_t *ep_list, void *user_ctx)
@@ -467,6 +603,8 @@ static void on_device_joined(uint16_t short_addr, const esp_zb_ieee_addr_t ieee)
     // Authorization and announcement can both arrive for the same join.
     if (d->last_join_us && now - d->last_join_us < 2000000LL) return;
     d->last_join_us = now;
+    d->last_battery_read_us = 0;
+    publish_subdevice(d);
     c5_ha_set_sensor_float(s_idx_cnt, (float)count_paired_devs());
     char ev[64];
     snprintf(ev, sizeof(ev), "Joined 0x%04X", short_addr);
@@ -479,6 +617,17 @@ static void on_device_joined(uint16_t short_addr, const esp_zb_ieee_addr_t ieee)
     d->discovery_complete = false;
     d->action_bound = false;
     discover_device((uint8_t)slot);
+    request_battery_read(d);
+}
+
+static void recover_restored_buttons(void)
+{
+    for (int i = 0; i < MAX_ZB_DEVICES; ++i) {
+        zb_dev_t *d = &s_devs[i];
+        if (!d->used || d->short_addr >= 0xFFF8 || strcmp(d->model, SONOFF_BUTTON) != 0) continue;
+        discover_device((uint8_t)i);
+        request_battery_read(d);
+    }
 }
 
 // Parse Aqara / Xiaomi LUMI proprietary attribute 0xFF01 TLV payloads.
@@ -535,6 +684,7 @@ static void handle_attr_value(int slot, uint16_t cluster, uint16_t attr_id, uint
         if (slen >= sizeof(d->model)) slen = sizeof(d->model) - 1;
         memcpy(d->model, p + 1, slen);
         d->model[slen] = '\0';
+        publish_subdevice(d);
         save_devices_nvs();
         char ev[64];
         snprintf(ev, sizeof(ev), "0x%04X: %.22s", d->short_addr, d->model);
@@ -545,6 +695,16 @@ static void handle_attr_value(int slot, uint16_t cluster, uint16_t attr_id, uint
             update_button_ready(slot);
         } else {
             d->discovery_complete = true;
+        }
+    } else if (cluster == ESP_ZB_ZCL_CLUSTER_ID_BASIC && attr_id == ESP_ZB_ZCL_ATTR_BASIC_MANUFACTURER_NAME_ID && sz > 1) {
+        const uint8_t *p = (const uint8_t *)val;
+        if (!p[0] || p[0] > sz - 1) return;
+        int len = p[0] < sizeof(d->manufacturer) ? p[0] : sizeof(d->manufacturer) - 1;
+        if (strlen(d->manufacturer) != (size_t)len || memcmp(d->manufacturer, p + 1, len) != 0) {
+            memcpy(d->manufacturer, p + 1, len);
+            d->manufacturer[len] = '\0';
+            publish_subdevice(d);
+            save_devices_nvs();
         }
     } else if (cluster == ESP_ZB_ZCL_CLUSTER_ID_BASIC && attr_id == 0xFF01 && sz > 2) {
         const uint8_t *p = (const uint8_t *)val;
@@ -585,11 +745,18 @@ static void handle_attr_value(int slot, uint16_t cluster, uint16_t attr_id, uint
         uint16_t st = *(const uint16_t *)val;
         ensure_cap_entity(slot, CAP_IAS);
         c5_ha_set_sensor_float(d->idx_ias, (st & 0x03) ? 1.0f : 0.0f);
-    } else if (cluster == ESP_ZB_ZCL_CLUSTER_ID_POWER_CONFIG && attr_id == ESP_ZB_ZCL_ATTR_POWER_CONFIG_BATTERY_PERCENTAGE_REMAINING_ID) {
-        uint8_t half_pct = *(const uint8_t *)val;
-        if (half_pct <= 200) {
+    } else if (cluster == ESP_ZB_ZCL_CLUSTER_ID_POWER_CONFIG && type == ESP_ZB_ZCL_ATTR_TYPE_U8 && sz >= 1) {
+        uint8_t raw = *(const uint8_t *)val;
+        if (attr_id == ESP_ZB_ZCL_ATTR_POWER_CONFIG_BATTERY_PERCENTAGE_REMAINING_ID && raw <= 200) {
             ensure_cap_entity(slot, CAP_BATT);
-            c5_ha_set_sensor_float(d->idx_batt, (float)half_pct * 0.5f);
+            c5_ha_set_sensor_float(d->idx_batt, (float)raw * 0.5f);
+            d->battery_received = true;
+        } else if (attr_id == ESP_ZB_ZCL_ATTR_POWER_CONFIG_BATTERY_VOLTAGE_ID && raw != 0xFF) {
+            ensure_cap_entity(slot, CAP_BATT_VOLTAGE);
+            c5_ha_set_sensor_float(d->idx_batt_voltage, (float)raw * 0.1f);
+        }
+        if (strcmp(d->model, SONOFF_BUTTON) == 0) {
+            bind_button_actions(slot, d->action_endpoint ? d->action_endpoint : d->endpoint);
         }
     } else if (cluster == ESP_ZB_ZCL_CLUSTER_ID_MULTI_VALUE && attr_id == ESP_ZB_ZCL_ATTR_MULTI_VALUE_PRESENT_VALUE_ID) {
         uint16_t v = (type == ESP_ZB_ZCL_ATTR_TYPE_U16) ? *(const uint16_t *)val : (uint16_t)(*(const uint8_t *)val);
@@ -608,6 +775,9 @@ static esp_err_t zb_action_handler(esp_zb_core_action_callback_id_t cb_id, const
             s_devs[slot].endpoint = m->src_endpoint ? m->src_endpoint : 1;
             handle_attr_value(slot, m->cluster, m->attribute.id, m->attribute.data.type,
                               m->attribute.data.value, m->attribute.data.size);
+            if (m->cluster != ESP_ZB_ZCL_CLUSTER_ID_POWER_CONFIG) {
+                request_battery_read(&s_devs[slot]);
+            }
         }
     } else if (cb_id == ESP_ZB_CORE_CMD_READ_ATTR_RESP_CB_ID && message) {
         const esp_zb_zcl_cmd_read_attr_resp_message_t *m = (const esp_zb_zcl_cmd_read_attr_resp_message_t *)message;
@@ -625,6 +795,7 @@ static esp_err_t zb_action_handler(esp_zb_core_action_callback_id_t cb_id, const
         if (slot >= 0) {
             ensure_cap_entity(slot, CAP_IAS);
             c5_ha_set_sensor_float(s_devs[slot].idx_ias, (m->zone_status & 0x03) ? 1.0f : 0.0f);
+            request_battery_read(&s_devs[slot]);
         }
     } else if (cb_id == ESP_ZB_CORE_CMD_IAS_ZONE_ZONE_ENROLL_REQUEST_ID && message) {
         const esp_zb_zcl_ias_zone_enroll_request_message_t *m =
@@ -681,7 +852,12 @@ static bool on_aps_data(esp_zb_apsde_data_ind_t ind)
                  "{\"sequence\":%u,\"single_count\":%u,\"double_count\":%u,\"long_count\":%u,\"lqi\":%d}",
                  ++d->action_sequence, d->single_count, d->double_count, d->long_count, ind.lqi);
         c5_ha_set_sensor_text(d->idx_act, action, attrs);
+        if (!d->action_bound) {
+            d->action_bound = true;
+            update_button_ready(i);
+        }
         ESP_LOGI(TAG, "Button 0x%04X: %s sequence=%u lqi=%d", d->short_addr, action, d->action_sequence, ind.lqi);
+        request_battery_read(d);
         break;
     }
     return false;
@@ -751,6 +927,7 @@ void esp_zb_app_signal_handler(esp_zb_app_signal_t *signal_struct)
                     s_zb_ready = true;
                     c5_ha_set_sensor_float(s_idx_ch, (float)esp_zb_get_current_channel());
                     c5_ha_set_sensor_text(s_idx_last, "Zigbee 3.0 coordinator ready", NULL);
+                    recover_restored_buttons();
                 }
             }
             break;
@@ -843,7 +1020,7 @@ void app_main(void)
         .role_slug = "zigbee",
         .friendly_name = "XIAO C5 5G Zigbee Gateway",
         .model = "XIAO ESP32-C5",
-        .version = "1.0.3",
+        .version = "1.0.5",
         .sta_5g_only = true,
         .sta_modem_sleep = true,
     };

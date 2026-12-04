@@ -13,6 +13,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import CONF_DEVICE_ID, DOMAIN
 from .coordinator import SeeedHACoordinator
+from .zigbee import zigbee_entity_device_info
 
 _BUTTON_ACTIONS = {
     "single": ("single_press", None),
@@ -69,16 +70,23 @@ class SeeedZigbeeButtonEvent(CoordinatorEntity[SeeedHACoordinator], EventEntity)
     ) -> None:
         super().__init__(coordinator)
         self._source_id = source_id
-        gateway = coordinator.device.device_info
-        device_id = (
-            entry.data.get(CONF_DEVICE_ID) or gateway.get("device_id") or entry.entry_id
+        self._config = config
+        self._gateway_id = (
+            entry.data.get(CONF_DEVICE_ID)
+            or coordinator.device.device_info.get("device_id")
+            or entry.entry_id
         )
         name = str(config.get("name") or source_id).removesuffix(" Action")
         self._attr_name = f"{name} Button"
-        self._attr_unique_id = f"{device_id}_{source_id}"
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, device_id)},
-            name=gateway.get("name", "Seeed Zigbee Gateway"),
+        self._attr_unique_id = f"{self._gateway_id}_{source_id}"
+
+    @property
+    def device_info(self) -> DeviceInfo:
+        device = self.coordinator.device
+        config = device.entities.get(self._source_id, self._config)
+        return zigbee_entity_device_info(device, self._gateway_id, config) or DeviceInfo(
+            identifiers={(DOMAIN, self._gateway_id)},
+            name=device.device_info.get("name", "Seeed Zigbee Gateway"),
         )
 
     @property

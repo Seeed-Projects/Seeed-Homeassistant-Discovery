@@ -37,6 +37,7 @@
 #define C5_HTTP_PORT        80
 #define C5_WS_PORT          81
 #define C5_MAX_ENTITIES     64
+#define C5_MAX_SUBDEVICES   12
 #define C5_MAX_WS_CLIENTS   4
 #define C5_WIFI_BIT_GOT_IP    BIT0
 #define C5_WIFI_BIT_FAILED    BIT1
@@ -67,6 +68,14 @@ typedef struct {
     void *sw_ctx;
 } c5_entity_t;
 
+typedef struct {
+    char id[17];
+    char entity_prefix[12];
+    char name[64];
+    char model[24];
+    char manufacturer[24];
+} c5_subdevice_t;
+
 static c5_ha_config_t s_cfg;
 static char s_role_slug[32];
 static char s_friendly_name[64];
@@ -86,6 +95,8 @@ static httpd_handle_t s_ws = NULL;
 
 static c5_entity_t s_entities[C5_MAX_ENTITIES];
 static int s_entity_count = 0;
+static c5_subdevice_t s_subdevices[C5_MAX_SUBDEVICES];
+static int s_subdevice_count;
 static int s_ws_fds[C5_MAX_WS_CLIENTS] = {-1, -1, -1, -1};
 static uint32_t s_disconnects = 0;
 static int s_req_seq = 1;
@@ -234,11 +245,30 @@ static char *build_discovery_json(void)
     cJSON *arr = cJSON_AddArrayToObject(root, "entities");
 
     xSemaphoreTake(s_mtx, portMAX_DELAY);
+    if (s_subdevice_count > 0) {
+        cJSON *children = cJSON_AddArrayToObject(root, "subdevices");
+        for (int i = 0; i < s_subdevice_count; ++i) {
+            const c5_subdevice_t *child = &s_subdevices[i];
+            cJSON *obj = cJSON_CreateObject();
+            cJSON_AddStringToObject(obj, "id", child->id);
+            cJSON_AddStringToObject(obj, "name", child->name);
+            if (child->model[0]) cJSON_AddStringToObject(obj, "model", child->model);
+            if (child->manufacturer[0]) cJSON_AddStringToObject(obj, "manufacturer", child->manufacturer);
+            cJSON_AddItemToArray(children, obj);
+        }
+    }
     for (int i = 0; i < s_entity_count; ++i) {
         const c5_entity_t *e = &s_entities[i];
         cJSON *obj = cJSON_CreateObject();
         cJSON_AddStringToObject(obj, "id", e->id);
         cJSON_AddStringToObject(obj, "name", e->name);
+        for (int j = 0; j < s_subdevice_count; ++j) {
+            const c5_subdevice_t *child = &s_subdevices[j];
+            if (strncmp(e->id, child->entity_prefix, strlen(child->entity_prefix)) == 0) {
+                cJSON_AddStringToObject(obj, "subdevice_id", child->id);
+                break;
+            }
+        }
         if (e->kind == ENT_SWITCH) {
             cJSON_AddStringToObject(obj, "type", "switch");
             cJSON_AddBoolToObject(obj, "state", e->sw_val);
@@ -337,6 +367,31 @@ void c5_ha_broadcast_discovery(void)
         ws_broadcast_text(disc);
         free(disc);
     }
+}
+
+void c5_ha_register_subdevice(const char *id, const char *entity_prefix,
+                              const char *name, const char *model, const char *manufacturer)
+{
+    c5_subdevice_t child = {0};
+    snprintf(child.id, sizeof(child.id), "%s", id);
+    snprintf(child.entity_prefix, sizeof(child.entity_prefix), "%s", entity_prefix);
+    snprintf(child.name, sizeof(child.name), "%s", name);
+    snprintf(child.model, sizeof(child.model), "%s", model);
+    snprintf(child.manufacturer, sizeof(child.manufacturer), "%s", manufacturer);
+
+    xSemaphoreTake(s_mtx, portMAX_DELAY);
+    int index;
+    for (index = 0; index < s_subdevice_count; ++index) {
+        if (strcmp(s_subdevices[index].id, id) == 0) break;
+    }
+    bool changed = index < C5_MAX_SUBDEVICES &&
+                   memcmp(&s_subdevices[index], &child, sizeof(child)) != 0;
+    if (changed) {
+        s_subdevices[index] = child;
+        if (index == s_subdevice_count) s_subdevice_count++;
+    }
+    xSemaphoreGive(s_mtx);
+    if (changed) c5_ha_broadcast_discovery();
 }
 
 int c5_ha_add_sensor(const char *id, const char *name, const char *device_class,
