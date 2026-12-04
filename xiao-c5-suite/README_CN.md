@@ -83,7 +83,10 @@
   3. **把你家里的 Zigbee 设备配对进来（测试效果）**：
      - 在 HA 的 `XIAO C5 5G Zigbee Gateway` 设备页打开 **`Permit Join (10 min)`（允许入网）**。也可以点 **`Visit`**，从板子本地网页打开同一个开关。黄灯闪烁时，网关开放 10 分钟入网窗口。
      - 让子设备进入配对模式。SONOFF SNZB-01P 的配网键在后盖内，长按 5 秒，红灯慢闪后松手。红灯常亮约 3 秒后熄灭表示按钮已入网。
-     - 网关收到入网通知后，**`Paired Zigbee Devices`** 计入该设备，**`Last Zigbee Event`** 显示 `Joined 0x…`。随后网关读取型号并添加对应的开关或传感器。SNZB-01P 识别后，按正面大键，在 **`ZB XXXX Action`** 中查看 `single`、`double` 或 `long`。
+     - 网关收到入网通知后，**`Paired Zigbee Devices`** 计入该设备，**`Last Zigbee Event`** 显示 `Joined 0x…`。随后网关读取型号并添加对应的开关或传感器。看到 `SNZB-01P actions ready` 后，按正面大键，在该按钮的 **`Action`** 实体中查看 `single`、`double` 或 `long`。
+  4. **接入 Home Assistant 自动化**
+     - 在 **设置 → 设备与服务 → Seeed HA Discovery → XIAO C5 5G Zigbee Gateway** 的传感器和控制区域可找到已识别子设备的实体。将实体的显示名称设置为易于搜索的型号或房间名，即可在自动化编辑器中选用它。
+     - 为 SNZB-01P 添加**状态**触发器，实体选择该按钮的 **`Action`**，属性填写 `sequence`。每次收到按键动作时，该属性都会变化。再用**状态**条件按 `single`、`double` 或 `long` 匹配所需动作。温湿度等数值可用**数值状态**触发器，开关或门磁可按状态变化触发。
 - **进阶可选（已有 Zigbee2MQTT 的重度玩家）**：如果你家里已有大量冷门杂牌设备并习惯使用 Zigbee2MQTT，可展开烧录页 T1 卡片底部的折叠栏，改刷内置的 **USB Zigbee2MQTT 接收棒版** 插到 HA 主机 USB 口使用。
 
 ---

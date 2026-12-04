@@ -46,6 +46,9 @@ typedef struct {
     int64_t last_join_us;
     uint8_t discovery_attempts;
     bool discovery_complete;
+    uint8_t action_endpoint;
+    bool action_binding;
+    bool action_bound;
     unsigned action_sequence;
     int idx_sw;
     int idx_temp;
@@ -178,7 +181,8 @@ static void ensure_cap_entity(int slot, uint16_t cap)
     }
     if ((cap & CAP_ACTION) && d->idx_act < 0) {
         snprintf(id, sizeof(id), "zb_%s_action", tag);
-        snprintf(nm, sizeof(nm), "ZB %s Action", tag);
+        const char *label = strcmp(d->model, SONOFF_BUTTON) == 0 ? SONOFF_BUTTON : "ZB";
+        snprintf(nm, sizeof(nm), "%s %s Action", label, tag);
         d->idx_act = c5_ha_add_text_sensor(id, nm, "mdi:gesture-tap-button");
     }
     if ((d->caps & cap) != cap) {
@@ -249,12 +253,12 @@ static void load_devices_nvs(void)
     nvs_close(h);
 }
 
-static void request_cluster_binding(const zb_dev_t *d, uint16_t cluster_id,
+static void request_cluster_binding(const zb_dev_t *d, uint8_t endpoint, uint16_t cluster_id,
                                     esp_zb_zdo_bind_callback_t callback, void *ctx)
 {
     esp_zb_zdo_bind_req_param_t bind = {0};
     memcpy(bind.src_address, d->ieee, sizeof(esp_zb_ieee_addr_t));
-    bind.src_endp = d->endpoint;
+    bind.src_endp = endpoint;
     bind.cluster_id = cluster_id;
     bind.dst_addr_mode = ESP_ZB_ZDO_BIND_DST_ADDR_MODE_64_BIT_EXTENDED;
     esp_zb_get_long_address(bind.dst_address_u.addr_long);
@@ -265,7 +269,41 @@ static void request_cluster_binding(const zb_dev_t *d, uint16_t cluster_id,
 
 static void bind_cluster_to_gw(const zb_dev_t *d, uint16_t cluster_id)
 {
-    request_cluster_binding(d, cluster_id, NULL, NULL);
+    request_cluster_binding(d, d->endpoint, cluster_id, NULL, NULL);
+}
+
+static void update_button_ready(int slot)
+{
+    zb_dev_t *d = &s_devs[slot];
+    if (strcmp(d->model, SONOFF_BUTTON) != 0 || !d->action_bound) return;
+    d->discovery_complete = true;
+    char ev[64];
+    snprintf(ev, sizeof(ev), "0x%04X: " SONOFF_BUTTON " actions ready", d->short_addr);
+    c5_ha_set_sensor_text(s_idx_last, ev, NULL);
+}
+
+static void on_button_bound(esp_zb_zdp_status_t status, void *ctx)
+{
+    int slot = (int)(intptr_t)ctx;
+    zb_dev_t *d = &s_devs[slot];
+    d->action_binding = false;
+    if (status == ESP_ZB_ZDP_STATUS_SUCCESS) {
+        d->action_bound = true;
+        ESP_LOGI(TAG, "Button 0x%04X bound", d->short_addr);
+        update_button_ready(slot);
+    } else {
+        ESP_LOGW(TAG, "Button 0x%04X bind failed: 0x%02X", d->short_addr, status);
+    }
+}
+
+static void bind_button_actions(int slot, uint8_t endpoint)
+{
+    zb_dev_t *d = &s_devs[slot];
+    if (d->action_binding || d->action_bound) return;
+    d->action_endpoint = endpoint;
+    d->action_binding = true;
+    request_cluster_binding(d, endpoint, ESP_ZB_ZCL_CLUSTER_ID_ON_OFF,
+                            on_button_bound, (void *)(intptr_t)slot);
 }
 
 static void write_ias_cie_address(const zb_dev_t *d)
@@ -314,6 +352,14 @@ static void simple_desc_cb(esp_zb_zdp_status_t status, esp_zb_af_simple_desc_1_1
     zb_dev_t *d = &s_devs[slot];
     d->endpoint = desc->endpoint;
     uint16_t caps = 0;
+
+    int out_end = desc->app_input_cluster_count + desc->app_output_cluster_count;
+    for (int i = desc->app_input_cluster_count; i < out_end; ++i) {
+        if (desc->app_cluster_list[i] == ESP_ZB_ZCL_CLUSTER_ID_ON_OFF) {
+            bind_button_actions(slot, desc->endpoint);
+            break;
+        }
+    }
 
     for (int i = 0; i < desc->app_input_cluster_count; ++i) {
         uint16_t cid = desc->app_cluster_list[i];
@@ -386,9 +432,19 @@ static void discover_device(uint8_t slot)
     if (d->discovery_complete) return;
     if (d->discovery_attempts >= DISCOVERY_ATTEMPTS) {
         ESP_LOGW(TAG, "Device 0x%04X joined; discovery incomplete", d->short_addr);
+        if (strcmp(d->model, SONOFF_BUTTON) == 0 && !d->action_bound) {
+            char ev[72];
+            snprintf(ev, sizeof(ev), "0x%04X: " SONOFF_BUTTON " joined; action binding unconfirmed", d->short_addr);
+            c5_ha_set_sensor_text(s_idx_last, ev, NULL);
+        }
         return;
     }
     d->discovery_attempts++;
+    d->action_binding = false;
+    if (strcmp(d->model, SONOFF_BUTTON) == 0) {
+        // A returning battery button can sleep before it replies to another model read.
+        bind_button_actions(slot, d->action_endpoint ? d->action_endpoint : d->endpoint);
+    }
     esp_zb_zdo_active_ep_req_param_t req = {.addr_of_interest = d->short_addr};
     esp_zb_zdo_active_ep_req(&req, active_ep_cb, (void *)(intptr_t)slot);
     esp_zb_scheduler_alarm(discover_device, slot, DISCOVERY_RETRY_MS);
@@ -418,18 +474,8 @@ static void on_device_joined(uint16_t short_addr, const esp_zb_ieee_addr_t ieee)
     esp_zb_scheduler_alarm_cancel(discover_device, (uint8_t)slot);
     d->discovery_attempts = 0;
     d->discovery_complete = false;
+    d->action_bound = false;
     discover_device((uint8_t)slot);
-}
-
-static void on_button_bound(esp_zb_zdp_status_t status, void *ctx)
-{
-    zb_dev_t *d = &s_devs[(int)(intptr_t)ctx];
-    if (status == ESP_ZB_ZDP_STATUS_SUCCESS) {
-        d->discovery_complete = true;
-        ESP_LOGI(TAG, "Button 0x%04X bound", d->short_addr);
-    } else {
-        ESP_LOGW(TAG, "Button 0x%04X bind failed: 0x%02X", d->short_addr, status);
-    }
 }
 
 // Parse Aqara / Xiaomi LUMI proprietary attribute 0xFF01 TLV payloads.
@@ -492,10 +538,8 @@ static void handle_attr_value(int slot, uint16_t cluster, uint16_t attr_id, uint
         c5_ha_set_sensor_text(s_idx_last, ev, NULL);
         if (strcmp(d->model, SONOFF_BUTTON) == 0) {
             ensure_cap_entity(slot, CAP_ACTION);
-            if (!d->discovery_complete) {
-                request_cluster_binding(d, ESP_ZB_ZCL_CLUSTER_ID_ON_OFF, on_button_bound,
-                                        (void *)(intptr_t)slot);
-            }
+            bind_button_actions(slot, d->action_endpoint ? d->action_endpoint : d->endpoint);
+            update_button_ready(slot);
         } else {
             d->discovery_complete = true;
         }
@@ -779,7 +823,7 @@ void app_main(void)
         .role_slug = "zigbee",
         .friendly_name = "XIAO C5 5G Zigbee Gateway",
         .model = "XIAO ESP32-C5",
-        .version = "1.0.1",
+        .version = "1.0.2",
         .sta_5g_only = true,
     };
     ESP_ERROR_CHECK(c5_ha_init(&cfg));

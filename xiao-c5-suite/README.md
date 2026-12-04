@@ -83,7 +83,10 @@ If you plan to use any of the six 5 GHz Wi‑Fi tools (**T1, T3, T4, T5, T8, T9*
   3. **Pair your Zigbee devices & test**:
      - Turn on **`Permit Join (10 min)`** on the `XIAO C5 5G Zigbee Gateway` device page in HA. The same switch is available on the board's local page via **`Visit`**. The yellow LED blinks during the 10-minute pairing window.
      - Put the Zigbee device in pairing mode. On the SONOFF SNZB-01P, hold the pairing button under the back cover for 5 seconds until the red LED blinks slowly. The LED turns solid for about 3 seconds once the button joins.
-     - **`Paired Zigbee Devices`** counts the device when the gateway receives its join notification, and **`Last Zigbee Event`** shows `Joined 0x…`. The gateway then reads the model and adds the available entities. Once the SNZB-01P is identified, press its front button and check **`ZB XXXX Action`** for `single`, `double`, or `long`.
+     - **`Paired Zigbee Devices`** counts the device when the gateway receives its join notification, and **`Last Zigbee Event`** shows `Joined 0x…`. The gateway then reads the model and adds the available entities. Once the gateway reports `SNZB-01P actions ready`, press the front button and check its **`Action`** entity for `single`, `double`, or `long`.
+  4. **Use Zigbee entities in Home Assistant automations**
+     - Open **Settings → Devices & services → Seeed HA Discovery → XIAO C5 5G Zigbee Gateway** to find entities from supported paired devices under Sensors and Controls. Set display names by model or room to find the entities in the automation editor.
+     - For the SNZB-01P, add a **State** trigger on the button's **`Action`** entity and set the attribute to `sequence`. It changes with each reported press. Use a **State** condition to match `single`, `double`, or `long`. Use numeric state triggers for values such as temperature, and state triggers for switches and contact sensors.
 - **Advanced option (Zigbee2MQTT USB stick)**: If you already run Zigbee2MQTT and prefer a dedicated USB dongle, expand card T1's drawer on the Web Flasher to flash the optional **USB Zigbee2MQTT Stick** firmware instead.
 
 ---
