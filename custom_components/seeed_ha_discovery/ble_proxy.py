@@ -8,6 +8,13 @@ from typing import TYPE_CHECKING, Any, Callable
 
 from .const import CONF_DEVICE_ID, DOMAIN
 
+try:
+    from homeassistant.core import callback as hass_callback
+except ImportError:  # Allow isolated unit tests without full HA core installed
+
+    def hass_callback(func: Any) -> Any:
+        return func
+
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
     from homeassistant.core import HomeAssistant
@@ -235,3 +242,37 @@ def async_setup_ble_proxy(
                 _LOGGER.debug("Error cleaning up BLE proxy scanner callback: %s", err)
 
     return _unload
+
+
+@hass_callback
+def async_prune_stale_entities(
+    hass: HomeAssistant, entry: ConfigEntry, device: SeeedHADevice
+) -> list[str]:
+    """Remove entity registry entries no longer advertised by a BLE proxy node."""
+    from homeassistant.helpers import entity_registry as er
+
+    gateway_id = entry.data.get(CONF_DEVICE_ID) or device.device_info.get(
+        "device_id", ""
+    )
+    if not gateway_id:
+        return []
+
+    prefix = f"{gateway_id}_"
+    ent_reg = er.async_get(hass)
+    removed: list[str] = []
+
+    for ent_entry in list(er.async_entries_for_config_entry(ent_reg, entry.entry_id)):
+        if ent_entry.domain not in ("sensor", "switch", "event"):
+            continue
+        unique_id = ent_entry.unique_id or ""
+        if not unique_id.startswith(prefix):
+            continue
+        suffix = unique_id[len(prefix) :]
+        if suffix.startswith("ir_debug_") or suffix in device.entities:
+            continue
+        ent_reg.async_remove(ent_entry.entity_id)
+        removed.append(ent_entry.entity_id)
+
+    if removed:
+        _LOGGER.info("Pruned %d stale BLE proxy entities: %s", len(removed), removed)
+    return removed

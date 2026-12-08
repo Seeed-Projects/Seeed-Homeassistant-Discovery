@@ -55,6 +55,49 @@
           "ble_subscribed_entities": "Entities to subscribe (max 16)"
         }
       },
+      "ble_proxy": {
+        "title": "Configure BLE Proxy",
+        "description": "Manage **{device_name}** inside Seeed HA Discovery.\n\nTracked targets ({tracked_count}/{max_tracked}):\n{tracked_list}",
+        "menu_options": {
+          "ble_nearby": "View nearby BLE devices",
+          "ble_track_nearby": "Track a nearby device",
+          "ble_track_manual": "Track device by manual ID",
+          "ble_untrack": "Stop tracking devices",
+          "ble_update_firmware": "Upgrade firmware to enable tracking",
+          "wifi_entities": "Configure entity subscription"
+        }
+      },
+      "ble_nearby": {
+        "title": "Nearby BLE Devices ({count})",
+        "description": "HA-supported Bluetooth sensors appear under **Settings -> Devices & services -> Discovered** where you can click **Add**.\n\n{table}"
+      },
+      "ble_track_nearby": {
+        "title": "Track a Nearby BLE Device",
+        "description": "Choose a nearby device and assign a short label. Saving restarts the node and adds a `Tracked <label> RSSI` entity.",
+        "data": {
+          "target": "Nearby device",
+          "label": "Label (optional, lowercase letters/digits)"
+        }
+      },
+      "ble_track_manual": {
+        "title": "Track Device by Manual ID",
+        "description": "Enter a short label and a MAC (`AA:BB:CC:DD:EE:FF`), iBeacon UUID (`xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`), or 32-hex IRK. Saving restarts the node.",
+        "data": {
+          "label": "Label (e.g. phone)",
+          "device_id": "MAC / iBeacon UUID / IRK"
+        }
+      },
+      "ble_untrack": {
+        "title": "Stop Tracking Devices",
+        "description": "Select tracked devices to remove from this node. Saving restarts the node.",
+        "data": {
+          "remove_labels": "Tracked devices to remove"
+        }
+      },
+      "ble_update_firmware": {
+        "title": "Firmware Upgrade Required",
+        "description": "**{device_name}** is running firmware `{current_version}`. Flash T3 firmware `v2.1.0` or newer via the Web Flasher to manage tracked devices inside Home Assistant."
+      },
       "ir": {
         "title": "Configure IR Mate",
         "description": "Manage **{device_name}** inside Seeed HA Discovery.\n\nAppliances: **{appliance_count}** · Learned commands stored in Home Assistant: **{learned_count}** · Touch profile revision: **{revision}/{device_revision}**",
@@ -125,13 +168,21 @@
       }
     },
     "error": {
+      "cannot_connect": "Failed to connect to the device. Check its network connection and try again.",
+      "invalid_label": "Enter a label with lowercase letters or digits (max 16 characters).",
+      "invalid_device_id": "Enter a valid MAC address, hyphenated iBeacon UUID, or 32-hex IRK.",
+      "duplicate_label": "A tracked device with this label already exists.",
+      "tracking_full": "This node already tracks the maximum of 4 devices.",
       "ir_operation_failed": "The IR Mate operation failed. Check the device connection and try again.",
       "ir_learning_failed": "No valid infrared signal was learned. Point the original remote at IR Mate and try again."
     },
     "abort": {
       "ble_not_supported": "BLE devices do not support entity subscription. This feature is only available for WiFi devices.",
       "ble_control_not_supported": "This BLE device does not support bidirectional communication. Entity subscription requires a device with GATT control service enabled.",
-      "ir_not_available": "IR Mate management is not available for this device."
+      "ir_not_available": "IR Mate management is not available for this device.",
+      "ble_tracking_full": "This node already tracks the maximum of 4 devices. Remove one before adding another.",
+      "no_nearby_ble_devices": "No nearby BLE devices have been detected yet. Wait a few seconds and try again.",
+      "ble_proxy_not_available": "BLE proxy management is not available for this device."
     }
   }
 }

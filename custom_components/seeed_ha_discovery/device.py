@@ -540,6 +540,9 @@ class SeeedHADevice:
             # 收到实体发现 | Received entity discovery
             _LOGGER.info("Received entity discovery: %d entities", len(entities))
 
+            if self._device_info.get("ble_proxy"):
+                self._entities = {}
+
             for entity in entities:
                 entity_id = entity.get("id")
                 if entity_id:

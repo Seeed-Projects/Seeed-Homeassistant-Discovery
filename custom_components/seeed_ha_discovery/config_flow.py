@@ -38,7 +38,10 @@ import voluptuous as vol
 
 from homeassistant import config_entries
 from homeassistant.components import zeroconf
-from homeassistant.components.bluetooth import BluetoothServiceInfoBleak
+from homeassistant.components.bluetooth import (
+    BluetoothServiceInfoBleak,
+    async_discovered_service_info,
+)
 from homeassistant.const import CONF_HOST, CONF_NAME
 from homeassistant.core import callback
 from homeassistant.data_entry_flow import FlowResult
@@ -63,6 +66,17 @@ from .const import (
     SEEED_CONTROL_SERVICE_UUID,
 )
 from .bluetooth import parse_ble_advertisement, is_seeed_ble_device
+from .ble_tracking import (
+    MAX_TRACKED,
+    async_fetch_firmware_scan,
+    async_fetch_targets,
+    async_save_targets,
+    build_nearby_rows,
+    firmware_supports_tracking,
+    format_nearby_markdown,
+    normalize_target_id,
+    sanitize_label,
+)
 
 # 创建日志记录器 | Create logger
 _LOGGER = logging.getLogger(__name__)
@@ -730,6 +744,81 @@ class SeeedHAOptionsFlow(config_entries.OptionsFlow):
                     return appliance_id, command_id, command["name"]
         raise HomeAssistantError("Infrared command is no longer available")
 
+    def _ble_proxy_runtime(self) -> tuple[Any | None, str | None]:
+        """Return runtime device and normalized Bluetooth scanner source ID."""
+        entry_data = self.hass.data.get(DOMAIN, {}).get(self.config_entry.entry_id)
+        if not isinstance(entry_data, dict):
+            return None, None
+        return entry_data.get("device"), entry_data.get("ble_proxy_source")
+
+    async def _async_delayed_reload(self, entry_id: str) -> None:
+        """Reload the config entry after the T3 node finishes rebooting."""
+        await asyncio.sleep(8.0)
+        await self.hass.config_entries.async_reload(entry_id)
+
+    async def _async_apply_targets(
+        self,
+        targets: list[dict[str, str]],
+        *,
+        step_id: str,
+        data_schema: vol.Schema,
+        description_placeholders: dict[str, str] | None = None,
+    ) -> FlowResult:
+        """Persist tracked targets to T3 and schedule an entry reload."""
+        host = self.config_entry.data.get(CONF_HOST, "")
+        session = async_get_clientsession(self.hass)
+        try:
+            await async_save_targets(session, host, targets)
+        except Exception as err:
+            _LOGGER.warning("Failed to save BLE tracked targets to %s: %s", host, err)
+            return self.async_show_form(
+                step_id=step_id,
+                data_schema=data_schema,
+                errors={"base": "cannot_connect"},
+                description_placeholders=description_placeholders,
+            )
+
+        self.hass.async_create_task(
+            self._async_delayed_reload(self.config_entry.entry_id)
+        )
+        return self.async_create_entry(
+            title="",
+            data=dict(self.config_entry.options),
+        )
+
+    async def _async_get_nearby_rows(self) -> list[dict[str, Any]]:
+        """Collect nearby BLE advertisements from HA Bluetooth or fallback HTTP scan."""
+        _, source = self._ble_proxy_runtime()
+        rows: list[dict[str, Any]] = []
+        if source:
+            try:
+                infos = async_discovered_service_info(self.hass, connectable=False)
+                rows = build_nearby_rows(infos, source)
+            except Exception as err:
+                _LOGGER.debug("HA Bluetooth cache lookup skipped: %s", err)
+
+        if not rows:
+            host = self.config_entry.data.get(CONF_HOST, "")
+            if host:
+                try:
+                    rows = await async_fetch_firmware_scan(
+                        async_get_clientsession(self.hass), host
+                    )
+                except Exception as err:
+                    _LOGGER.debug("T3 HTTP scan fallback skipped: %s", err)
+        return rows
+
+    async def _async_current_targets(self) -> list[dict[str, str]]:
+        """Fetch tracked targets from the connected T3 node."""
+        host = self.config_entry.data.get(CONF_HOST, "")
+        if not host:
+            return []
+        try:
+            return await async_fetch_targets(async_get_clientsession(self.hass), host)
+        except Exception as err:
+            _LOGGER.debug("Failed to load tracked targets from %s: %s", host, err)
+            return []
+
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> FlowResult:
@@ -748,9 +837,247 @@ class SeeedHAOptionsFlow(config_entries.OptionsFlow):
         # Choose different config flow based on connection type
         if connection_type == CONNECTION_TYPE_BLE:
             return await self.async_step_ble_entities(user_input)
+        proxy_device, _ = self._ble_proxy_runtime()
+        if proxy_device is not None and proxy_device.device_info.get("ble_proxy"):
+            return await self.async_step_ble_proxy()
         if self._ir_manager() is not None:
             return await self.async_step_ir()
         return await self.async_step_wifi_entities(user_input)
+
+    async def async_step_ble_proxy(
+        self, user_input: dict[str, Any] | None = None
+    ) -> FlowResult:
+        """Show BLE proxy management menu inside integration options."""
+        proxy_device, _ = self._ble_proxy_runtime()
+        if proxy_device is None or not proxy_device.device_info.get("ble_proxy"):
+            return self.async_abort(reason="ble_proxy_not_available")
+
+        if not firmware_supports_tracking(proxy_device.device_info):
+            return self.async_show_menu(
+                step_id="ble_proxy",
+                menu_options=["ble_nearby", "ble_update_firmware", "wifi_entities"],
+                description_placeholders={
+                    "device_name": self.config_entry.title,
+                    "tracked_count": "0",
+                    "max_tracked": str(MAX_TRACKED),
+                    "tracked_list": "v2.1.0+",
+                },
+            )
+
+        targets = await self._async_current_targets()
+        tracked_list = (
+            "\n".join(f"- **{t['label']}** → `{t['id']}`" for t in targets)
+            if targets
+            else "None"
+        )
+        menu_options = ["ble_nearby", "ble_track_nearby", "ble_track_manual"]
+        if targets:
+            menu_options.append("ble_untrack")
+        menu_options.append("wifi_entities")
+
+        return self.async_show_menu(
+            step_id="ble_proxy",
+            menu_options=menu_options,
+            description_placeholders={
+                "device_name": self.config_entry.title,
+                "tracked_count": str(len(targets)),
+                "max_tracked": str(MAX_TRACKED),
+                "tracked_list": tracked_list,
+            },
+        )
+
+    async def async_step_ble_update_firmware(
+        self, user_input: dict[str, Any] | None = None
+    ) -> FlowResult:
+        """Inform user that T3 firmware >= 2.1.0 is required for HA-side tracking."""
+        if user_input is not None:
+            return await self.async_step_ble_proxy()
+        proxy_device, _ = self._ble_proxy_runtime()
+        current_ver = (
+            str(proxy_device.device_info.get("version", "unknown"))
+            if proxy_device is not None
+            else "unknown"
+        )
+        return self.async_show_form(
+            step_id="ble_update_firmware",
+            data_schema=vol.Schema({}),
+            description_placeholders={
+                "device_name": self.config_entry.title,
+                "current_version": current_ver,
+            },
+        )
+
+    async def async_step_ble_nearby(
+        self, user_input: dict[str, Any] | None = None
+    ) -> FlowResult:
+        """Display nearby BLE devices discovered via this proxy node."""
+        if user_input is not None:
+            return await self.async_step_ble_proxy()
+
+        rows = await self._async_get_nearby_rows()
+        return self.async_show_form(
+            step_id="ble_nearby",
+            data_schema=vol.Schema({}),
+            description_placeholders={
+                "device_name": self.config_entry.title,
+                "count": str(len(rows)),
+                "table": format_nearby_markdown(rows),
+            },
+        )
+
+    async def async_step_ble_track_nearby(
+        self, user_input: dict[str, Any] | None = None
+    ) -> FlowResult:
+        """Select a nearby BLE device from the live scanner list to track."""
+        proxy_device, _ = self._ble_proxy_runtime()
+        if proxy_device is None or not firmware_supports_tracking(
+            proxy_device.device_info
+        ):
+            return await self.async_step_ble_update_firmware()
+
+        targets = await self._async_current_targets()
+        if len(targets) >= MAX_TRACKED:
+            return self.async_abort(reason="ble_tracking_full")
+
+        rows = await self._async_get_nearby_rows()
+        if not rows:
+            return self.async_abort(reason="no_nearby_ble_devices")
+
+        row_map = {r["track_id"]: r for r in rows}
+        options = [
+            {
+                "value": r["track_id"],
+                "label": (
+                    f"{r['name'] or ('iBeacon' if r['ibeacon'] else 'BLE')} · "
+                    f"{r['ibeacon'] or r['address']} · {r['rssi']} dBm"
+                ),
+            }
+            for r in rows
+        ]
+        schema = vol.Schema(
+            {
+                vol.Required("target"): self._select(options),
+                vol.Optional("label", default=""): selector.TextSelector(),
+            }
+        )
+
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            selected_id = str(user_input.get("target", "")).strip()
+            row = row_map.get(selected_id)
+            norm_id = normalize_target_id(selected_id)
+            raw_label = str(user_input.get("label", ""))
+            final_label = (
+                sanitize_label(raw_label)
+                if raw_label.strip()
+                else (row["suggest"] if row else "")
+            )
+            if not norm_id:
+                errors["target"] = "invalid_device_id"
+            elif not final_label:
+                errors["label"] = "invalid_label"
+            elif any(t["label"] == final_label for t in targets):
+                errors["label"] = "duplicate_label"
+            elif len(targets) >= MAX_TRACKED:
+                errors["base"] = "tracking_full"
+            else:
+                return await self._async_apply_targets(
+                    [*targets, {"label": final_label, "id": norm_id}],
+                    step_id="ble_track_nearby",
+                    data_schema=schema,
+                )
+
+        return self.async_show_form(
+            step_id="ble_track_nearby",
+            data_schema=schema,
+            errors=errors,
+        )
+
+    async def async_step_ble_track_manual(
+        self, user_input: dict[str, Any] | None = None
+    ) -> FlowResult:
+        """Manually enter a label and MAC / iBeacon UUID / 32-hex IRK to track."""
+        proxy_device, _ = self._ble_proxy_runtime()
+        if proxy_device is None or not firmware_supports_tracking(
+            proxy_device.device_info
+        ):
+            return await self.async_step_ble_update_firmware()
+
+        targets = await self._async_current_targets()
+        if len(targets) >= MAX_TRACKED:
+            return self.async_abort(reason="ble_tracking_full")
+
+        schema = vol.Schema(
+            {
+                vol.Required("label"): selector.TextSelector(),
+                vol.Required("device_id"): selector.TextSelector(),
+            }
+        )
+        errors: dict[str, str] = {}
+
+        if user_input is not None:
+            label = sanitize_label(str(user_input.get("label", "")))
+            norm_id = normalize_target_id(str(user_input.get("device_id", "")))
+            if not label:
+                errors["label"] = "invalid_label"
+            if not norm_id:
+                errors["device_id"] = "invalid_device_id"
+            if not errors and any(t["label"] == label for t in targets):
+                errors["label"] = "duplicate_label"
+            if not errors and len(targets) >= MAX_TRACKED:
+                errors["base"] = "tracking_full"
+            if not errors and norm_id is not None:
+                return await self._async_apply_targets(
+                    [*targets, {"label": label, "id": norm_id}],
+                    step_id="ble_track_manual",
+                    data_schema=schema,
+                )
+
+        return self.async_show_form(
+            step_id="ble_track_manual",
+            data_schema=schema,
+            errors=errors,
+        )
+
+    async def async_step_ble_untrack(
+        self, user_input: dict[str, Any] | None = None
+    ) -> FlowResult:
+        """Select tracked targets to remove from the T3 node."""
+        targets = await self._async_current_targets()
+        if not targets:
+            return await self.async_step_ble_proxy()
+
+        options = [
+            {"value": t["label"], "label": f"{t['label']} → {t['id']}"}
+            for t in targets
+        ]
+        schema = vol.Schema(
+            {
+                vol.Required("remove_labels", default=[]): selector.SelectSelector(
+                    selector.SelectSelectorConfig(
+                        options=options,
+                        multiple=True,
+                        mode=selector.SelectSelectorMode.LIST,
+                    )
+                )
+            }
+        )
+
+        if user_input is not None:
+            to_remove = set(user_input.get("remove_labels", []))
+            if not to_remove:
+                return await self.async_step_ble_proxy()
+            remaining = [t for t in targets if t["label"] not in to_remove]
+            return await self._async_apply_targets(
+                remaining,
+                step_id="ble_untrack",
+                data_schema=schema,
+            )
+
+        return self.async_show_form(
+            step_id="ble_untrack",
+            data_schema=schema,
+        )
 
     async def async_step_ir(
         self, user_input: dict[str, Any] | None = None

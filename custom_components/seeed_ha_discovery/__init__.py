@@ -171,10 +171,13 @@ async def _async_setup_wifi_entry(hass: HomeAssistant, entry: ConfigEntry) -> bo
             )
 
         if device.device_info.get("ble_proxy"):
-            from .ble_proxy import async_setup_ble_proxy
+            from .ble_proxy import async_setup_ble_proxy, normalize_proxy_source
 
             entry_data["ble_proxy_unsub"] = async_setup_ble_proxy(
                 hass, entry, device
+            )
+            entry_data["ble_proxy_source"] = normalize_proxy_source(
+                device.device_info, entry.data, entry.entry_id
             )
     except Exception:
         if ble_proxy_unsub := entry_data.pop("ble_proxy_unsub", None):
