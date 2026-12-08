@@ -1,267 +1,193 @@
-# XIAO ESP32-C5 9 Smart Home Tools: Beginner's Flashing & Home Assistant Guide
+# XIAO ESP32-C5 Firmware Flashing and Home Assistant Guide
 
 **English** | [简体中文](README_CN.md)
 
-This step-by-step guide is written for everyday smart home users who want to take one (or several) **XIAO ESP32-C5** boards and connect their home devices into **Home Assistant**—without touching code, soldering wires, or studying wireless protocols. Everything is done through browser buttons and Home Assistant menus.
+Each XIAO ESP32-C5 runs one firmware role. Choose the role by use case, then follow the matching section to flash, pair, or configure it.
 
-> **Core Rule: 1 Board = 1 Dedicated Tool.**  
-> Each XIAO ESP32-C5 flashes and runs **one** of the 9 firmware roles below at a time. Want to repurpose a board later? Just plug it back into your computer and click Install on another card—it overwrites cleanly in one minute.
 
----
+| Firmware | Purpose | Setup After Flashing |
+| -------- | ------- | -------------------- |
+| [T1](#t1-wireless-zigbee-gateway) | Connect Zigbee buttons, sensors, and switches to Home Assistant (HA) | Connect C5 to Wi-Fi, add it to HA, then enable Zigbee pairing |
+| [T2](#t2-usb-thread-border-stick) | Add Thread support to your HA host over USB | Plug into the HA host, select the serial port in OpenThread Border Router, then add Matter over Thread devices via phone |
+| [T3](#t3-bluetooth-sensors-and-room-presence) | Read Bluetooth sensors or compare Bluetooth signal strength across rooms | Connect C5 to Wi-Fi, add it to HA, and receive BTHome broadcasts or register personal devices |
+| [T4](#t4-wireless-thread-border-router) | Bridge a Thread network to your home LAN over Wi-Fi | Connect C5 to Wi-Fi, add it to HA, and join your home Thread network via the onboard web page |
+| [T5](#t5-wireless-bridge-and-companion-button) | Build a wireless remote button for HA using two C5 boards | Connect the bridge to 5 GHz Wi-Fi; the companion button finds the bridge automatically on power-up |
+| [T6](#t6-zigbee-repeater) | Extend the coverage of an existing Zigbee network | Enable pairing on your existing Zigbee gateway, then power on the repeater board |
+| [T7](#t7-thread-repeater) | Extend the coverage of an existing Thread network | Write your home Thread credentials into the repeater board over computer USB |
+| [T8](#t8-wi-fi-motion-detection) | Detect walking motion inside a room | Connect C5 to Wi-Fi, add it to HA, and calibrate while the room is quiet |
+| [T9](#t9-rf-spectrum-scanner) | Inspect nearby Wi-Fi congestion and Zigbee / Thread channel suggestions | Connect C5 to Wi-Fi, add it to HA, and wait for scan results |
 
-## 1. Quick Selector: Which Tool Matches Your Devices?
+## Flashing Firmware
 
-| What Devices You Have / What You Want to Do | Firmware Role to Flash | Where to Plug It In | How Many C5 Boards |
-| --- | --- | --- | --- |
-| You have **Zigbee devices** (thermometers, contact sensors, motion sensors, switches/plugs/bulbs with a Zigbee logo—e.g., Aqara, Xiaomi, Tuya, IKEA, SONOFF) for direct HA integration | **T1 · Wireless Zigbee 3.0 Gateway** | Plug into any USB wall charger in your living room | 1 board |
-| You have **Thread / Matter devices** (bulbs, smart plugs, door sensors, or locks with a Thread or Matter logo) and your HA host has a free USB port | **T2 · USB Thread Border Stick** *(easiest & most reliable)* | Plug directly into a USB port on your Home Assistant host | 1 board |
-| You have **Bluetooth thermometers**, or want **room-follow lighting** using your phone, watch, or Bluetooth tag ("turn on the light in whichever room I walk into") | **T3 · 5G BLE Proxy & Room Node** | Plug into a standard USB wall charger in each room | 1 per room |
-| You have **Thread devices**, and your HA runs inside a VM / NAS or is locked inside a metal cabinet where plugging in a USB stick is inconvenient | **T4 · 5G Wireless Thread Border Router** | Plug into any USB wall charger in your living room | 1 board |
-| You want a **wire-free bedside or desk remote button** (single-click light toggle, double-click all-off, long-press scene—instant response) | **T5 · 5G Wireless Bridge** + **Companion Wireless Button** | T5 in a wall charger; Button in a power bank or bedside charger | 2 boards (1 receiver + 1 button) |
-| Far bedrooms or balconies sit behind thick walls and your **Zigbee door/temp sensors keep dropping offline** | **T6 · Zigbee 3.0 Wall Signal Repeater** | Plug into a hallway USB wall charger halfway between | 1–2 as needed |
-| Far-room **Thread / Matter bulbs or locks have weak signal or slow response** | **T7 · Thread Mesh Signal Repeater** | Write credential over computer USB once, then plug into a hallway charger | 1–2 as needed |
-| You have **zero sensors** on hand and want a bare C5 board to detect whether someone is walking in a room | **T8 · Sensorless Wi‑Fi Wave Motion** | Plug into a corner USB wall charger in that room | 1 per room |
-| Devices occasionally lag and you want to see **how crowded nearby Wi‑Fi is and which Zigbee & Thread channels are cleanest** | **T9 · Dual-Band RF Spectrum Doctor** | Plug into any USB wall charger in your living room | 1 board |
+1. Snap on the included antenna, then connect the C5 to your computer with a data-capable USB-C cable.
+2. Open the [Web Flasher](https://seeed-projects.github.io/Seeed-Homeassistant-Discovery/flasher/#xiao-c5-suite) in desktop Chrome or Edge. Find the matching T1–T9 card and click **Install Firmware** or **Install & Configure**. If the hosted page does not show this suite yet, open the flasher bundled in this repository using the steps below.
+3. Select the C5 `USB JTAG/serial debug unit` entry in the browser's serial port picker and click **Connect**. If the port does not appear, try another data cable first. If it still does not appear, hold the onboard **BOOT** button while plugging in USB, then release and retry.
+4. Click **Install** to start flashing. Select **Erase device** when switching roles and clearing previous configuration. Erasing removes saved Wi-Fi or network pairing data on the board. Once **Installation complete!** appears, continue with the matching section below. For T7, keep USB connected until after writing credentials.
 
----
-
-## 2. Three Quick Prep Steps Before You Start (One-Time Only)
-
-### 1. Snap On the Included Black Patch Antenna (Essential!)
-Take the black flexible patch antenna out of your XIAO ESP32-C5 box, align its tiny round gold ring over the round gold connector on the board, and press straight down until you feel a gentle **click**. Without the antenna attached, wireless range is under half a meter; with it snapped on, it covers rooms through walls.
-
-### 2. Use a Data-Capable USB Type-C Cable + Desktop Chrome or Edge
-- Use a phone data cable or any USB-C cable confirmed to carry data (charge-only cables bundled with desk fans cannot transfer firmware).
-- Browser flashing uses Web Serial—open the flasher page in desktop **Chrome** or **Edge** (Safari and mobile browsers do not support serial flashing).
-
-### 3. Install the `Seeed HA Discovery` Integration Once (Used by T1 / T3 / T4 / T5 / T8 / T9)
-If you plan to use any of the six 5 GHz Wi‑Fi tools (**T1, T3, T4, T5, T8, T9**), install this integration once in Home Assistant (skip if already installed):
-- **Option A (via HACS)**: In Home Assistant, open `HACS` → top-right `⋮` → `Custom repositories` → enter `https://github.com/Seeed-Projects/Seeed-Homeassistant-Discovery` and choose `Integration` → install **Seeed HA Discovery** → restart Home Assistant.
-- **Option B (Manual folder copy)**: Copy the `Seeed-Homeassistant-Discovery/custom_components/seeed_ha_discovery` folder into your Home Assistant `config/custom_components/seeed_ha_discovery` directory → restart Home Assistant.
-
----
-
-## 3. Universal Flashing & Wi‑Fi Setup (Same First Step for Every Tool)
-
-### Step 1: 1-Click Browser Flash (~1 Minute)
-1. Plug the XIAO ESP32-C5 into your computer's USB port.
-2. Open the Web Flasher in desktop Chrome or Edge (local preview: `http://localhost:8090/flasher/#xiao-c5-suite`, or the hosted GitHub Pages URL).
-3. Find your target card (`T1` – `T9`) and click the green **"Install Firmware"** or **"Install & Configure 5G Wi‑Fi"** button.
-4. In the browser popup, select the serial port containing **`USB JTAG/serial debug unit`** and click **Connect**.
-   > 💡 **Don't see that port?** First try another USB-C data cable. If it still doesn't show up, hold down the tiny **`BOOT`** button (`B`) on the board while plugging in the USB cable, then release `BOOT`—the port will appear right away.
-5. Click **`Install ...`** → check **`Erase device`** → click **`Install`**, and wait about a minute until `Installation complete!` appears.
-
-### Step 2: Connect 5 GHz Wi‑Fi & Add to Home Assistant (Only for T1 / T3 / T4 / T5 / T8 / T9)
-> `T2, T6, T7` do not use Wi‑Fi—skip straight to their chapters in Section 4 after flashing.
-
-1. **Select your home Wi‑Fi in the auto-opened setup dialog (Recommended)**: Right when flashing completes, the dialog automatically opens **`Configure Wi-Fi`** and lists nearby **2.4 GHz and 5 GHz Wi‑Fi** networks (pick 5 GHz when available for cleanest wireless separation) → enter your password and click **`Connect`**. Once connected, click **`Visit Device`** (or **`Visit`** later in Home Assistant) to open the board's live status and control page:
-
-   ![Built-in Local Device Status & Control Portal](assets/device-visit-portal.png)
-
-   > 💡 **Closed the popup by accident?** On your phone or computer Wi‑Fi list, connect to the open hotspot **`Seeed-C5-xxx`** (no password), open `http://192.168.4.1` in a browser, enter your 2.4G / 5G Wi‑Fi SSID and password, and click Save.
-2. **1-Click Claim & Control in Home Assistant**: Open Home Assistant → **`Settings` → `Devices & Services`**. At the top under **`Discovered`**, a blue **`Seeed HA Discovery`** card appears automatically → click **`Configure` → `Submit`**, assign its room, and you're done! Inside the device page, click **`Visit`** under **`Device info`** on the left to open the board's local portal anytime, toggle switches under **`Controls`** in the center, and view live radio & role telemetry under **`Sensors`**:
-
-   ![Home Assistant Device Page Reference (Left Visit Link & Center Controls)](assets/ha-device-overview.png)
-
-### Understanding the Single Yellow Light & Tiny Button (All Tools)
-- **Yellow LED blinking slowly**: Waiting for Wi‑Fi setup, or searching to join a Zigbee / Thread network.
-- **Yellow LED solid ON**: Connected and working normally.
-- **Factory reset network settings**: While powered on, hold the tiny **`BOOT`** button (`B`) for **5 full seconds** and release—the board clears its saved wireless configuration and restarts fresh.
-
----
-
-## 4. Step-by-Step Setup & Testing for Each of the 9 Tools
-
----
-
-### [T1] 5G Zigbee 3.0 Direct Gateway — Connect Zigbee Devices Straight into Seeed HA Discovery
-
-- **When to use it**: You have Aqara, Xiaomi, Tuya, IKEA, or SONOFF thermometers, door sensors, motion sensors, plugs, switches, or bulbs marked **Zigbee**, for direct Home Assistant integration over 2.4G / 5G Wi‑Fi via `Seeed HA Discovery`.
-- **Step-by-step instructions**:
-  1. **Flash & join 5 GHz Wi‑Fi**: Click the green button on card **T1** → enter your home **5 GHz Wi‑Fi** in the popup → unplug and plug C5 into any living-room USB wall charger (yellow LED turns solid ON).
-  2. **1-Click claim in Home Assistant**: Open HA **`Settings` → `Devices & Services`** and click **`Configure`** on the auto-discovered **`XIAO C5 5G Zigbee Gateway`**.
-  3. **Pair your Zigbee devices & test**:
-     - Turn on **`Permit Join (10 min)`** on the `XIAO C5 5G Zigbee Gateway` device page in HA. The same switch is available on the board's local page via **`Visit`**. The yellow LED blinks during the 10-minute pairing window.
-     - Put the Zigbee device in pairing mode. On the SONOFF SNZB-01P, hold the pairing button under the back cover for 5 seconds until the red LED blinks slowly. The LED turns solid for about 3 seconds once the button joins.
-     - **`Paired Zigbee Devices`** counts the device when the gateway receives its join notification, and **`Last Zigbee Event`** shows `Joined 0x…`. The gateway then reads the model and adds the available entities. Once the gateway reports `SNZB-01P actions ready`, press the front button and check its **`Action`** entity for `single`, `double`, or `long`.
-  4. **Find child devices and use them in automations**
-     - With T1 firmware 1.0.4 and Seeed HA Discovery 3.10.5 or later, open **Settings → Devices & services → Seeed HA Discovery → Devices**. Each paired Zigbee accessory has its own device page linked to the gateway. On upgrade, existing entities move to their child device pages and retain their entity IDs.
-     - A wireless button's device page has a **`Button`** event entity. Each report updates its timestamp, including consecutive identical gestures. Add a **State** trigger on this event entity. Check `event_type` for `single_press`, `multi_press`, or `long_press_start`. A double press has `press_count` set to `2`. Use numeric state triggers for values such as temperature, and state triggers for switches and contact sensors.
-     - To check delivery, open the action entity in **Developer tools → States**. The `single_count`, `double_count`, and `long_count` attributes count actions the gateway has received since startup. The `lqi` attribute is the Zigbee link quality of the latest action.
-     - The gateway reads supported battery percentage and voltage when a battery-powered accessory joins or wakes up. After pairing or updating T1, press the front button on the SNZB-01P to wake it. The readings appear on its device page after it replies.
-- **Advanced option (Zigbee2MQTT USB stick)**: If you already run Zigbee2MQTT and prefer a dedicated USB dongle, expand card T1's drawer on the Web Flasher to flash the optional **USB Zigbee2MQTT Stick** firmware instead.
-
----
-
-### [T2] USB Thread Border Stick — Connect Your Thread / Matter Devices to HA
-
-- **When to use it**: You have smart bulbs, plugs, door sensors, or locks carrying a **Thread** or **Matter** (Matter-over-Thread) badge, and your HA machine has an open USB port.
-- **Step-by-step instructions**:
-  1. **Flash & plug into your HA host**: Flash **T2** in the browser, unplug it, and **plug it into a USB port on your Home Assistant machine** (yellow LED turns solid ON).
-  2. **Bind HA's official add-ons**:
-     - Open HA **`Settings` → `Add-ons` → `Add-on Store`**, install and start **`Matter Server`**, and install **`OpenThread Border Router`**;
-     - Open `OpenThread Border Router` → **`Configuration`** tab:
-       - **`device`**: select the dropdown entry containing `Espressif_USB_JTAG_serial_debug_unit`;
-       - **`baudrate`**: choose `460800`;
-       - **`flow_control` (Hardware flow control)**: turn **OFF**;
-       - **`channel`**: choose `25` (cleanly separated from T1 Zigbee on channel `20`);
-     - Click **Save**, go back to **Info**, and click **Start**.
-  3. **Sync your home Thread credential to your phone**:
-     - Wait 30 seconds, then open HA **`Settings` → `Devices & Services` → `Thread` → `Configure`** and make sure the new OpenThread network is listed under **Preferred network** (click *Make preferred* if needed);
-     - Open the **Home Assistant Companion App** on your phone → `Settings` → `Companion App` → `Troubleshooting` → tap **`Sync Thread credentials`**.
-  4. **Scan QR code to add your Thread device (Test)**:
-     - Power on your Matter-over-Thread bulb or plug;
-     - In the **Home Assistant phone app**, go to `Settings` → `Devices & Services` → bottom-right **`Add Integration` → `Add Matter device`**;
-     - Scan the **Matter QR code** on the device or manual—within ~30 seconds it joins and you can toggle it right from HA!
-
----
-
-### [T3] 5G BLE Proxy & Room Node — Read BLE Sensors + Room-Follow Lighting
-
-- **When to use it**:
-  1. Pull room Bluetooth thermometers / door sensors (BTHome broadcast format) into HA over uncongested 5 GHz Wi‑Fi;
-  2. Plug one into each room (living room, study, bedroom) so HA automatically knows **which room you're in** from your phone, watch, or Bluetooth tag—turning lights on as you enter and off after you leave.
-- **Step-by-step instructions**:
-  1. **Flash, join 5 GHz Wi‑Fi & claim in HA**: Follow Section 3 to flash **T3**, enter your **5 GHz Wi‑Fi** in the popup, click `Configure` in HA `Settings → Devices & Services`, name it after its room (e.g., `Study C5 BLE`), and plug it into a USB charger in that room.
-  2. **Use Case 1 — Zero-pairing Bluetooth thermometers (Test)**:
-     - Place any unencrypted BTHome v2 Bluetooth sensor (such as a Xiaomi thermometer running open BTHome firmware or a Shelly BLU sensor) in the room;
-     - **No pairing button needed**—wait 5–10 seconds and open this T3 device in HA to see temperature, humidity, battery, and signal entities created automatically!
-  3. **Use Case 2 — Register your phone or tag for room presence**:
-     - In HA, open this T3 device and click **`Visit`** under Device Info (opens its built-in web page `http://<board-IP>/`);
-     - Scroll down to **`Tracked Devices (Room Presence)`**:
-       - **Left box (label)**: enter a short name like `xiaodu_phone` (⚠️ **Important: use the exact same label on every room's T3**);
-       - **Right box (device identifier)**—pick one of three options:
-         - **Fixed-MAC Bluetooth tag / band (simplest)**: hold the tag right next to the C5 for 5 seconds, refresh the board page, and copy the `AA:BB:CC:DD:EE:FF` address shown in `Nearest Beacon MAC` into the right box;
-         - **Android phone**: in the Home Assistant phone app → `Settings` → `Companion App` → `Manage Sensors` → enable **`BLE Transmitter`** under Bluetooth Sensors, and copy its `UUID` (`xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`) into the right box;
-         - **iPhone / Apple Watch**: paste the device's 32-character hex Identity Resolving Key (`IRK`);
-     - Click **`Save Tracked Devices`**—the board restarts automatically.
-     - **Verify room tracking**: back on the HA device page, a new **`Tracked xiaodu_phone RSSI`** sensor appears (closer = higher number, e.g. `-50 dBm`; away for >15s = `-100 dBm`). Walk between two rooms with T3 nodes and watch the two numbers trade places!
-     - **Turn on automatic room lighting**: add `home-assistant/room_presence_template.yaml` to your HA config to create the current-room sensor, and copy `blueprint_room_follow.yaml` into `config/blueprints/automation/seeed/` to select your room and light in HA `Automations → Blueprints`.
-
----
-
-### [T4] 5G Wireless Thread Border Router — Wall-Plug Thread Gateway (No Host USB Needed)
-
-- **When to use it**: You want to connect Thread devices, while your Home Assistant runs in a VM / NAS or sits locked inside a metal enclosure where plugging in T2 is impractical—plug a **T4** C5 into a living-room USB charger instead.
-- **Step-by-step instructions**:
-  1. **Flash, join 5 GHz Wi‑Fi & claim in HA**: Make sure IPv6 is enabled on your home router; flash **T4**, join **5 GHz Wi‑Fi** in the popup, add it in HA `Settings → Devices & Services`, and plug it into a living-room USB charger.
-  2. **Pick one of two modes**:
-     - **No existing Thread network at home**: as soon as it connects to 5 GHz Wi‑Fi, it automatically forms a fresh Thread network on Channel 25—once `Thread Role` shows `leader` in HA, it's ready.
-     - **Join an existing HA Thread network (what the input box on the board's web page is for!)**:
-       1. Open HA **`Settings` → `Devices & Services` → `Thread` → `Configure`** → click the **`ⓘ`** icon on your Preferred Network card → copy the long `0e080000...` hex string (`Active dataset TLV`);
-       2. Click **`Visit`** on the T4 device in HA, paste that string into **`Join Existing HA Thread Network (TLV)`**, and submit;
-       3. Within seconds `Thread Role` changes to `router` or `leader` and `Thread Network Name` matches your home mesh!
-
----
-
-### [T5] 5G Instant Wireless Bridge + Companion Button — Wire-Free Smart Scene Button
-
-- **When to use it**: Need a bedside all-lights-off button or an under-desk toggle switch without wiring? Use **2 C5 boards**: Board #1 runs **T5** on a wall charger as the receiver; Board #2 runs the **Companion Wireless Button** firmware on a power bank or charger—zero Wi‑Fi password or pairing on the button, millisecond response in HA!
-- **Step-by-step setup & test**:
-  1. **Flash Board #1 (Bridge Receiver)**: Click the main green button on card **T5** → join your **5 GHz Wi‑Fi** → add `XIAO C5 5G ESP-NOW Bridge` in HA `Settings → Devices & Services` and leave it powered on.
-  2. **Flash Board #2 (Wireless Button)**:
-     - Plug your 2nd C5 into the computer;
-     - Expand the drawer at the bottom of card **T5** (**`🔘 Flash Companion Button (Board #2) & Test in HA`**) and click **`🔘 Flash Wireless Button Firmware (Board #2)`**;
-     - **No Wi‑Fi setup needed!** Leave it plugged into USB or a power bank.
-  3. **Press the button & watch HA update live (Test)**:
-     - Open Board #1's device page in HA and watch **`Last Button Action`** while pressing the tiny **`BOOT`** button (`B`) on Board #2:
-       - **Single click** → jumps to **`single_press`**;
-       - **Double click** → jumps to **`double_press`**;
-       - **Hold ~1 second** → jumps to **`long_press`**;
-       - After 1 second it automatically resets to `idle` so repeated clicks always fire cleanly (a single blink on Board #2 means delivered; 3 quick blinks mean Board #1 isn't powered on nearby).
-  4. **Bind a light in HA**:
-     - Open HA **`Settings` → `Automations & Scenes` → `Create Automation` → `Create new automation`**;
-     - **When (Trigger)**: `Entity` → `State` → pick `Last Button Action` → **To**: type `single_press`;
-     - **Then do (Action)**: `Light` → `Toggle` → choose your room light → **Save**! You can bind `double_press` and `long_press` to two more scenes the same way.
-
----
-
-### [T6] Zigbee 3.0 Wall Signal Repeater — Fix Offline Far-Room Zigbee Sensors in 3 Seconds
-
-- **When to use it**: You already have **T1** (or another Zigbee gateway) running, and sensors behind two concrete walls keep dropping offline—plug a **T6** C5 into a hallway outlet halfway between to relay their signal.
-- **Step-by-step instructions (no Wi‑Fi needed)**:
-  1. Flash **T6** in the browser, unplug it, and plug it into a hallway USB wall charger—the **yellow LED blinks slowly** (searching for a Zigbee network).
-  2. In HA, open **`Zigbee2MQTT`** and click **`Permit join (All)`** at the top (or in `ZHA`, open `Settings → Devices & Services → Zigbee Home Automation → Add Device`).
-  3. **Wait 3 seconds**: the yellow LED turns **solid ON** and **`XIAO-C5-ZB-Repeater`** pops up in HA!
-  4. **Verify**: toggle its switch in HA—the yellow LED on the hallway board turns on and off so you always know which outlet it's in, and weak far-room sensors will start routing through it automatically.
-
----
-
-### [T7] Thread Mesh Signal Repeater — 1-Click USB Credential Write to Eliminate Dead Zones
-
-- **When to use it**: You already have a Thread network (**T2**, **T4**, Apple TV, or HomePod mini) and want a high-power hallway repeater so far-room Matter-over-Thread bulbs or locks stay rock solid.
-- **Step-by-step instructions (where card T7's paste box is used!)**:
-  1. **Keep USB plugged in right after flashing**: Click **"Step 1 · Install Firmware"** on card **T7**, close the finish dialog, and **leave the C5 plugged into your computer's USB port** (yellow LED blinks slowly).
-  2. **Copy your home Thread credential from HA**:
-     - Open HA **`Settings` → `Devices & Services` → `Thread` → `Configure`**;
-     - Click the **`ⓘ`** icon at the top-right of your **Preferred network** card;
-     - Copy the entire `0e080000...` hex string shown under **`Active dataset TLV`**.
-  3. **Write it in 1 click on the flasher page**:
-     - Expand **`🔑 Step 2 · 1-Click Write HA Thread Credential (USB)`** at the bottom of card **T7**;
-     - Paste the hex string into the box, click **`Write TLV to C5 via USB`**, and select the `USB JTAG/serial debug unit` port.
-  4. **Verify**: once green **`✅ Saved!`** appears, wait 3–5 seconds—the **yellow LED turns from blinking to solid ON**, confirming it joined your Thread mesh! Unplug it and move it to any hallway USB wall charger.
-
----
-
-### [T8] Sensorless Wi‑Fi Wave Motion — Detect Room Walking with a Bare Board
-
-- **When to use it**: Detect people walking into a room without wiring PIR or radar sensors—when someone walks through the room and disturbs the Wi‑Fi radio waves between your router and this C5, HA knows right away.
-- **Step-by-step setup & test**:
-  1. **Flash, join 5 GHz Wi‑Fi & claim in HA**: Flash **T8**, connect to **5 GHz Wi‑Fi**, and add `XIAO C5 Wi-Fi Wave Motion` in HA `Settings → Devices & Services`.
-  2. **Place across the room & give it 10 quiet seconds**:
-     - Plug it into a corner USB charger at least 2 meters from your router so normal walking paths cross between the router and this C5;
-     - **Step out of the room (or stay completely still) for the first 10 seconds after power-up** while it learns the quiet room baseline (`Room Wave Status` changes from `calibrating` to `clear`).
-  3. **Walk in & test**:
-     - Watch the device page on your phone as you walk a couple of steps into the room:
-       - **`Wi-Fi Motion`** flips from `0` to **`1`**;
-       - **`Room Wave Status`** changes from `clear` to **`moving`**;
-       - **`Movement Score`** (`0`–`100%`) jumps up;
-     - Step out of the room for a few seconds and it returns to `0` (`clear`).
-  4. **Re-calibrate after moving furniture**: while the room is empty, toggle **`Recalibrate Baseline`** ON in HA (it automatically flips back OFF after a 6-second baseline scan).
-     > 💡 *Note*: Wi‑Fi wave sensing detects **walking and body movement**; pair it with a **T3** room node (`home-assistant/blueprint_room_follow.yaml`) so lights turn on even if you walk in without your phone, and stay on while you sit still reading.
-
----
-
-### [T9] Dual-Band RF Spectrum Doctor — Audit Wi‑Fi Congestion & Get Cleanest Channels
-
-- **When to use it**: Wondering how crowded your neighborhood Wi‑Fi is and which exact channels to set on **T1 (Zigbee)** and **T2 (Thread)** so they never clash with Wi‑Fi? Plug in **T9** for an automatic checkup.
-- **Step-by-step setup & reading results**:
-  1. **Flash, join 5 GHz Wi‑Fi & claim in HA**: Flash **T9**, connect to **5 GHz Wi‑Fi**, add `XIAO C5 RF Spectrum Doctor` in HA `Settings → Devices & Services`, and plug it into a living-room charger.
-  2. **Read the plain-English report after 10 seconds**:
-     - **`2.4 GHz Congestion` / `5 GHz Congestion`**: how crowded each band is in % (lower = cleaner);
-     - **`Nearby APs 2.4G` / `5G`**: how many neighboring router signals were heard;
-     - **`Recommended Zigbee Channel`**: cleanest Zigbee channel for your home—copy this number into T1's `channel:`;
-     - **`Recommended Thread Channel`**: cleanest non-overlapping Thread channel—set this on T2;
-     - **`Channel Separation Advice`**: one-line summary of your channel plan.
-  3. It rescans automatically every 60 seconds; toggle **`Rescan Spectrum Now`** anytime for an immediate refresh.
-
----
-
-## 5. 30-Second Troubleshooting Cheat Sheet
-
-| Symptom | Quick Fix |
-| --- | --- |
-| No `USB JTAG/serial debug unit` port appears when clicking Install | 1. Switch to a data-capable phone USB-C cable; 2. Hold down the tiny `BOOT` button (`B`) while plugging in USB, then release and retry. |
-| Can't find my home Wi‑Fi in `Configure Wi-Fi` | Supports both **2.4 GHz and 5 GHz Wi‑Fi**; if your SSID is hidden, connect to hotspot `Seeed-C5-xxx` → `http://192.168.4.1` to enter it manually. |
-| Yellow LED is solid ON (Wi‑Fi connected), yet HA doesn't show `Discovered` | 1. Confirm `Seeed HA Discovery` is installed in HA and HA was restarted; 2. If router AP isolation blocks mDNS, go to `Devices & Services → Add Integration → Seeed HA Discovery` and enter the board's IP manually. |
-| Want to change Wi‑Fi password or move a repeater to another network | While powered on, hold the tiny `BOOT` button (`B`) for **5 full seconds** and release—yellow LED blinks again, ready for fresh setup. |
-| Finished testing T8 on this board—can I turn it into T3? | Yes! Plug it back into your computer, click Install on card T3, check `Erase device`, and it becomes a T3 node in 1 minute. |
-
----
-
-## Appendix: Repository Layout & Rebuilding from Source (Optional for Developers)
-
-All pre-compiled `.factory.bin` images are already bundled in `../docs/flasher/firmware/XIAO_ESP32C5_Suite/`. To modify source code and rebuild locally with **`ESP-IDF v6.1.1`**:
-
-```text
-xiao-c5-suite/
-├── components/           # Shared 5 GHz Improv + Seeed HA Discovery server, ESP-NOW protocol & RF survey
-├── firmware/             # T1 .. T9 standalone pure ESP-IDF role projects
-├── examples/             # Companion 5 GHz ESP-NOW wireless button project (for T5)
-├── home-assistant/       # Room presence template, room-follow blueprint & dashboard YAML
-└── tools/build_and_sync.sh
-```
+**Opening the repository's bundled flasher** — Download or clone the complete Seeed Home Assistant Discovery repository. Open a terminal in the repository root containing the `docs` directory, run the command below, and open the [local flasher page](http://localhost:8090/flasher/#xiao-c5-suite) in your browser. If the page is already open, use it directly.
 
 ```bash
-./xiao-c5-suite/tools/build_and_sync.sh --build
+python3 -m http.server --bind 127.0.0.1 --directory docs 8090
 ```
+
+## Connecting to Home Wi-Fi and Adding to HA
+
+This section applies to **T1, T3, T4, T5 Bridge, T8, and T9**. Follow the individual sections for T2, T6, T7, and the T5 Companion Button.
+
+1. **Install Seeed HA Discovery**. Skip this if it is already installed. For first-time setup, add this repository in HACS under custom repositories with category **Integration**, install it, and restart HA. For manual installation, copy `custom_components/seeed_ha_discovery` from this repository into `custom_components/` inside your HA config directory. See the [integration installation steps](../README.md#1-install-home-assistant-integration).
+2. **Configure Wi-Fi on C5**. After flashing completes, select your home Wi-Fi in **Configure Wi-Fi**, enter the password, and click **Connect**. When using the T5 bridge with the companion button, connect the bridge to a **5 GHz** network. If you closed the dialog, join the `Seeed-C5-...` hotspot broadcast by the C5, open `http://192.168.4.1`, and enter your home Wi-Fi SSID and password.
+3. **Add C5 in HA**. Make sure the C5 and HA are on a mutually reachable LAN. In HA, open **Settings → Devices & services** and configure the discovered **Seeed HA Discovery** device. Once added, click **Visit** on the device page to open its onboard web portal, or view its controls and sensors directly in HA.
+
+If the C5 is connected to Wi-Fi but HA does not auto-discover it, find the board's IP in your router's connected devices list and add it manually via **Settings → Devices & services → Add integration → Seeed HA Discovery**.
+
+## Pairing and Usage by Firmware
+
+### T1 Wireless Zigbee Gateway
+
+**Prerequisites** — Configure Wi-Fi on T1 and add `XIAO C5 5G Zigbee Gateway` in HA first. Place the Zigbee child device near the gateway with its battery installed or power connected.
+
+1. **Enable pairing**. Turn on **Permit Join (10 min)** on the HA gateway device page, or click **Visit** to toggle the same switch on the onboard web page. A blinking yellow LED indicates the 10-minute pairing window is open.
+
+![Visit entry and Controls card on the Home Assistant device page](assets/ha-device-overview.png)
+
+2. **Put the child device into pairing mode**.
+
+   - **SONOFF SNZB-01P** — Hold the pairing button for about 5 seconds and release when the red LED blinks slowly. The red LED turns solid for about 3 seconds and goes off once paired. [SONOFF Pairing Guide](https://support.sonoff.tech/snzb-01p-usermanual/)
+   - **Seeed Studio IoT Button** — Confirm the button is running Zigbee firmware, then hold the main button for over 5 seconds to enter pairing mode. Verify reporting with a short press after pairing. [Seeed Button Guide](https://wiki.seeedstudio.com/seeed_iot_button_with_zigbee/)
+   - **Tuya buttons and other sensors** — Trigger pairing according to that model's manual. Products sold under the same name may use different internal models; look up pairing steps by the model code printed on the housing or reported by the device.
+3. **Verify joining and reporting**. First check on the gateway device page that **Paired Zigbee Devices** increases and **Last Zigbee Event** logs the join. Then open **Settings → Devices & services → Seeed HA Discovery → Devices** to open the child device card. Press the button once and verify that the **Button** event timestamp updates. For temperature/humidity sensors, wait for the first report to check readings. If battery shows `Unknown`, press the front button on the SNZB-01P to wake it and wait for its reply.
+4. **Use in automations**. Open **Settings → Automations & scenes** and create an automation. Choose a **State** trigger, select the child device's **Button** entity, and leave **To** blank so every press triggers. To turn on a light only on a single click, add a template condition `{{ trigger.to_state is not none and trigger.to_state.attributes.get('event_type') == 'single_press' }}` and pick the target light. To verify whether any press was missed, inspect the button event timestamp and the action counters on the `Action` entity under **Developer tools → States**. Temperature and humidity sensors work with numeric state triggers, while contact sensors and switches work with state triggers.
+
+
+| Button Action | HA Event Attributes |
+| ------------- | ------------------- |
+| Single click | `event_type` is `single_press` |
+| Double or triple click | `event_type` is `multi_press`, `press_count` is `2` or `3` |
+| Long press | `event_type` is `long_press_start`. Models that report release also emit `long_press_end` upon release |
+
+Available gestures depend on the button model and its firmware. Once all devices are paired, you can turn off **Permit Join (10 min)**.
+
+**Using the USB dongle for Zigbee2MQTT** — Expand the drawer on card T1 on the flasher page, flash the USB dongle firmware, and plug the C5 into the host running Zigbee2MQTT with a data cable. Select the C5 serial port in Zigbee2MQTT and set the adapter type to `zboss`. Start Zigbee2MQTT, click **Permit join** in its web UI, and put your Zigbee child device into pairing mode. [Zigbee2MQTT ZBOSS Adapter Guide](https://www.zigbee2mqtt.io/guide/adapters/zboss.html)
+
+### T2 USB Thread Border Stick
+
+**Prerequisites** — Make sure the included black patch antenna is snapped onto the C5, use an HA host capable of running apps (called "add-ons" in some versions), keep LAN IPv6 enabled on your router, and prepare a device clearly marked **Matter over Thread** for QR-code pairing.
+
+1. **Flash T2 and plug into the HA host**. Find **T2 · USB Thread Border Stick** on the Web Flasher and click Install Firmware (check **Erase device** when switching roles). Once flashing finishes and the onboard yellow LED stays solid ON, close the dialog (T2 uses wired USB and requires no Wi-Fi setup), unplug the C5 from your computer, and plug it directly into a USB port on your HA host. If HA runs inside a VM, pass the `Espressif USB JTAG/serial debug unit` serial device through to that VM first.
+2. **Install and start `Matter Server` and `OpenThread Border Router`**.
+   - In HA, open **Settings → Apps → App store** (called "Add-on Store" in some versions), search for and install **`Matter Server`**. After installation, open the **Info** tab, click **Start**, enable **Start on boot**, and confirm green `Running` is shown.
+
+     ![Search and install Matter Server in Home Assistant App store](assets/ha-appstore-matter-server.png)
+
+     ![Matter Server running status](assets/ha-matter-server-running.png)
+
+   - Return to the **App store**, search for and install **`OpenThread Border Router`**.
+
+     ![Search and install OpenThread Border Router in Home Assistant App store](assets/ha-appstore-otbr.png)
+
+   - Open the **Configuration** tab (`Options`) at the top of `OpenThread Border Router`:
+     - **Device**: select the `usb-Espressif_USB_JTAG_serial_debug_unit_...-if00` (or `/dev/ttyACM0`) serial port for your C5
+     - **Baudrate**: select `460800`
+     - **Hardware flow control**: keep turned OFF
+     - Leave the remaining options at their defaults, click **Save**, switch back to the **Info** tab and click **Start**, then check the **Log** tab to confirm startup without serial communication errors. [HA Thread Adapter Setup Guide](https://www.home-assistant.io/integrations/thread/#adding-a-third-party-thread-adapter-to-home-assistant)
+
+     ![OpenThread Border Router configuration options reference](assets/ha-otbr-configuration.png)
+
+     Healthy startup log reference (seeing `Successfully sent discovery information to Home Assistant.`, `Role detached -> leader`, and `Backbone Router becomes Primary!` confirms it is ready):
+
+     ```text
+     INFO: Starting otbr-agent...
+     [NOTE]-AGENT---: Thread version: 1.4.0
+     [NOTE]-AGENT---: Thread interface: wpan0
+     [NOTE]-AGENT---: Radio URL: spinel+hdlc+uart:///dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_<MAC>-if00?uart-baudrate=460800&uart-init-deassert
+     s6-rc: info: service otbr-agent successfully started
+     INFO: Successfully sent discovery information to Home Assistant.
+     [N] Mle-----------: Role detached -> leader
+     [NOTE]-BBA-----: BackboneAgent: Backbone Router becomes Primary!
+     ```
+
+3. **Verify the Preferred Thread network and sync credentials on your phone**.
+   - **Verify the auto-configured Thread network**: Wait about 20–30 seconds and open **Settings → Devices & services** in HA, then confirm **`OpenThread Border Router`**, **`Thread`**, and **`Matter`** are already ready under **Configured**. Open **`Thread` → `Configure`** (or **Settings → Connectivity → Thread** in some versions) and verify that the default Thread network (such as `ha-thread-xxxx`) is listed under **Preferred network** at the top (if it appears under Other networks below, click **Make preferred network** on the right).
+   - **Connect your phone to the same router Wi-Fi and sync credentials**: Install and sign in to the **Home Assistant Companion App** on your phone (iOS 16 or newer required). First make sure **your phone is connected to the main Wi-Fi of the same router as your HA host** (on the same LAN subnet, using the main network with direct local LAN traffic so the phone can receive local Thread border router broadcasts). Then sync Thread credentials in the phone app:
+     - **Android**: In the Home Assistant mobile app, open **Settings → Companion app → Troubleshooting → Sync Thread credentials**, and wait for the confirmation prompt showing credentials are synced.
+     - **iPhone**: Sign in with an administrator account in the Home Assistant mobile app, open the Thread page, and tap **Send credentials to phone** on the Preferred network card. [HA Thread Credentials Sync Guide](https://www.home-assistant.io/integrations/thread/)
+4. **Open the Matter tab in the mobile app and scan to bind your device**. Power on your Matter over Thread device and put it in pairing mode (factory-reset devices previously paired to another controller per their manual). In the **Home Assistant Companion App on your phone**, open the **Matter** page (**Settings → Devices & services → Matter**, or **Settings → Connectivity → Matter**) and tap **Add device** in the top right; when prompted whether the device is already added to another controller, select **No. It's new.** for a brand-new or factory-reset device, then scan its Matter QR code or enter the pairing code (opening this prompt in a desktop browser directs you to use the mobile app instead). Wait about 20–60 seconds for binding to finish, then open its device card in HA and verify with a toggle, dimming command, or sensor reading. [HA Matter Pairing Guide](https://www.home-assistant.io/integrations/matter/#adding-a-matter-device-to-home-assistant)
+
+   | 1. Scan Matter QR Code | 2. Join Thread Network | 3. Device Connected |
+   | :---: | :---: | :---: |
+   | ![Scan Matter QR code](assets/ha-matter-mobile-scan.jpg) | ![Checking connectivity to Thread network](assets/ha-matter-mobile-connecting.jpg) | ![Device connected](assets/ha-matter-mobile-connected.jpg) |
+
+   ![Home Assistant Matter light device page after pairing](assets/ha-matter-light-device.png)
+
+### T3 Bluetooth Sensors and Room Presence
+
+1. **Connect C5**. Flash T3, connect to Wi-Fi, and add `XIAO C5 5G BLE Proxy` in HA. For multi-room tracking, place one board in each room and name each after its room.
+2. **Add Bluetooth sensors**. Place a sensor that emits **unencrypted BTHome broadcasts** near T3 and wait for its next broadcast. Open the T3 device page to check **Discovered BTHome Sensors** along with its temperature, humidity, battery, and other entities. Which readings appear depends on the fields broadcast by that sensor. These sensors connect via passive broadcast.
+3. **Configure room presence**. Click **Visit** on the T3 device page and locate **Tracked Devices (Room Presence)**. Enter a memorable shared name on the left such as `phone`, and enter the personal device's fixed Bluetooth MAC, iBeacon UUID, or 32-character hex Identity Resolving Key (IRK) for iPhone / Apple Watch on the right. For Android testing, enable **Manage sensors → BLE Transmitter** in the HA Companion app and copy its UUID. Use the exact same name and identifier on every room's T3, then click **Save Tracked Devices** to reboot the board.
+4. **Verify room presence**. Walk between rooms with the tracked device and compare **Tracked phone RSSI** across your T3 nodes. Values closer to zero indicate a stronger signal at that node. A node reports `-100 dBm` after not hearing broadcasts for a period of time. To drive automations from room presence, see the [room presence sensor template](home-assistant/room_presence_template.yaml) and [room-follow blueprint](home-assistant/blueprint_room_follow.yaml), filling in your actual per-room entity IDs.
+
+### T4 Wireless Thread Border Router
+
+**Prerequisites** — Place the C5 and HA on a mutually reachable home LAN with LAN IPv6 enabled. Joining an existing Thread network requires that network's **Active Dataset TLV** (the complete Thread credential). For a brand-new setup where HA manages pairing credentials directly, create your home Thread network with [T2](#t2-usb-thread-border-stick) first.
+
+1. **Connect C5**. Flash T4, connect to your home Wi-Fi, add `XIAO C5 5G Thread Border Router` in HA, and open its device card.
+2. **Obtain existing network credentials**. In HA under **Settings → Connectivity → Thread**, locate the target network, open **Network info**, and copy the full **Active Dataset TLV**. If credentials are managed by another border router, retrieve them from that manager first. If only the network name is listed, import existing credentials via the HA phone app before checking network info. [HA Thread Network & Credentials Guide](https://www.home-assistant.io/integrations/thread/#understanding-the-thread-configuration-page)
+3. **Apply credentials to T4**. Click **Visit** on the T4 device card, locate **Join Existing HA Thread Network (TLV)**, paste the TLV string, and click **Apply Thread Dataset TLV**.
+4. **Verify join and pair devices**. Return to the T4 device page, confirm **Thread Network Name** and **Thread Channel** match the target network, and wait for **Thread Role** to become `router` or `leader`. Then use the HA phone app synced with that network's credentials to add Matter over Thread devices following the [T2 QR-code pairing steps](#t2-usb-thread-border-stick).
+
+On first boot with no saved Thread credentials, T4 forms `XIAO-C5-Thread`. To pair Matter devices onto that network from a phone, the phone also needs that network's credentials. Joining a home network whose credentials HA already manages lets you reuse the standard phone pairing flow.
+
+### T5 Wireless Bridge and Companion Button
+
+**Prerequisites** — Two C5 boards: one as the receiver bridge and one as the wireless button.
+
+1. **Set up the bridge**. Flash the bridge firmware from the main T5 card, connect it to **5 GHz Wi-Fi**, add `XIAO C5 5G ESP-NOW Bridge` in HA, and keep it powered.
+2. **Set up the button**. Flash **Flash Companion Button (Board #2)** from the drawer on card T5 onto the second C5 and power it on. When you press its onboard **BOOT** key, the button automatically locates the bridge. No Wi-Fi password is needed on the button board.
+3. **Verify button events**. Open the T5 device page in HA and watch **Last Button Action**. A single press shows `single_press`, a quick double press shows `double_press`, and holding for about 1 second then releasing tests `long_press`. The state returns to `idle` after about 1 second. If you miss the brief change, check **ESP-NOW Packets Received** to verify packet delivery. If the button's yellow LED blinks three times quickly, move the two boards closer and verify the bridge is connected to 5 GHz Wi-Fi before retrying.
+4. **Create an automation**. Open **Settings → Automations & scenes**, create an automation, and add a State trigger on **Last Button Action**. Set **To** to `single_press` and choose the light to control as the action. Bind `double_press` and `long_press` to other actions the same way.
+
+### T6 Zigbee Repeater
+
+**Prerequisites** — An existing Zigbee gateway such as T1, Zigbee2MQTT, or ZHA.
+
+1. **Open your existing network for pairing**. Turn on **Permit Join (10 min)** on T1, click **Permit join** in Zigbee2MQTT, or go to **Zigbee Home Automation → Add device** in ZHA.
+2. **Power on the repeater**. After flashing T6, plug it into USB power near the gateway first. A blinking yellow LED means it is searching to join; once the LED turns solid ON, move it to an outlet halfway between the gateway and the target room and keep it powered.
+3. **Verify far-room devices**. Place a button or sensor at its normal location, trigger it several times, and confirm HA receives every event. On T1, inspect **Paired Zigbee Devices** and **Last Zigbee Event** to verify joining and event delivery. To evaluate coverage improvement, keep the button and gateway in the same spots and compare reporting before and after powering the repeater. With Zigbee2MQTT or ZHA, you can also look for `XIAO-C5-ZB-Repeater` in the network map to inspect its links.
+4. **Pair to a different network**. While powered on, hold T6's **BOOT** button for about 5 seconds until the yellow LED starts blinking again, then open pairing on the target Zigbee gateway.
+
+### T7 Thread Repeater
+
+**Prerequisites** — A running Thread network and access to its **Active Dataset TLV**.
+
+1. **Keep USB connected after flashing**. Install T7 firmware on the flasher page, close the finish dialog, and leave the C5 connected to your computer.
+2. **Copy home Thread credentials**. In HA under **Settings → Connectivity → Thread**, open **Network info** for the target network and copy the complete **Active Dataset TLV**. If HA has not imported the credentials yet, follow the [credentials guide](https://www.home-assistant.io/integrations/thread/#understanding-the-thread-configuration-page) first.
+3. **Write credentials to the repeater**. Expand **Step 2 · Write Home Thread Credentials** on card T7, paste the TLV string, click **Write Credentials via USB**, and pick the repeater's serial port in the browser.
+4. **Confirm join**. Once the page confirms the write, the repeater reboots. Wait for the yellow LED to change from blinking to solid ON, then move it to a permanently powered outlet in a hallway or between the target room and your border router. Control a target Thread device in HA and confirm state feedback returns. Adding new Matter over Thread devices still uses the HA phone app to scan the device's Matter QR code.
+
+### T8 Wi-Fi Motion Detection
+
+1. **Connect and place C5**. Flash T8, connect to Wi-Fi, and add `XIAO C5 Wi-Fi Wave Motion` in HA. Place the C5 on the opposite side of the room so the path between your router and the C5 crosses the main walking area.
+2. **Calibrate the empty room**. Keep the room still and wait on the HA device page for **Room Wave Status** to change from `calibrating` to `clear`. If it stays in calibrating, inspect **CSI Sample Rate**; if the sample rate stays low, move the C5 closer to the router and retry. To recalibrate later, toggle **Recalibrate Baseline** and keep the room still.
+3. **Test walking detection**. Walk a few steps through the detection area and watch **Room Wave Status** change to `moving`, **Wi-Fi Motion** flip to `1`, and **Movement Score** rise. Once the room is still again, wait for the status to return to `clear`.
+4. **Use in automations**. Trigger lights when **Wi-Fi Motion** changes to `1`. To keep lights on during prolonged still sitting, combine with [T3 room presence](#t3-bluetooth-sensors-and-room-presence) using both motion and personal device signals.
+
+### T9 RF Spectrum Scanner
+
+1. **Connect C5**. Flash T9, connect to Wi-Fi, add `XIAO C5 RF Spectrum Doctor` in HA, and place the board at the spot you want to measure.
+2. **Read scan results**. Open the T9 device page and wait for the first scan. **2.4 GHz Congestion** and **5 GHz Congestion** estimate band congestion, and **Nearby APs 2.4G / 5G** count detected neighboring access points.
+3. **Compare rooms and channels**. Rescan in different rooms to compare local radio conditions. **Recommended Zigbee Channel** and **Recommended Thread Channel** provide deployment suggestions. Before changing channels on an active network, check your gateway's channel migration procedure first.
+4. **Manual refresh**. Toggle **Rescan Spectrum Now** to trigger an immediate scan. The board also refreshes automatically roughly once per minute.
+
+## Troubleshooting
+
+
+| Symptom | What to Check |
+| ------- | ------------- |
+| Browser does not list the C5 serial port | Try a different USB-C data cable and computer USB port, then hold **BOOT** while plugging in USB and retry. |
+| Cannot find the Wi-Fi setup page after flashing | Join the C5's `Seeed-C5-...` hotspot and open `http://192.168.4.1` in a browser. |
+| Gateway appears in HA, but a newly paired Zigbee button or sensor is missing | Check the paired count and join log on T1 first, then open **Seeed HA Discovery → Devices** for child device cards. Press a button once or wait for a sensor's first report. |
+| T6 yellow LED keeps blinking | Confirm your existing Zigbee gateway has pairing enabled, then move the repeater closer to the gateway to pair. |
+| T7 yellow LED keeps blinking after writing credentials | Verify you copied the full **Active Dataset TLV** of the target Thread network, then move the repeater closer to the border router and write again. |
+| Want to repurpose a C5 board for another role | Plug the board back into your computer and flash from the new role's card. Check **Erase device** to clear previous settings when switching roles, then follow the new role's setup steps. |
+
+For developers adding new T1 Zigbee device support, see the [bilingual development guide](firmware/t1-zigbee-5g-gateway/AGENTS.md).

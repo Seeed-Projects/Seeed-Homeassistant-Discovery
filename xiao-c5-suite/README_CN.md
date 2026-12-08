@@ -1,268 +1,193 @@
-# XIAO ESP32-C5 九款智能家居小工具：零基础烧录与 Home Assistant 接入指南
+# XIAO ESP32-C5 固件烧录与 Home Assistant 使用指南
 
 [English](README.md) | **简体中文**
 
-这份指南专门写给**不想研究底层通信协议、只想拿一块（或几块）XIAO ESP32-C5 把家里的智能设备顺畅接进 Home Assistant** 的用户。全程只需点网页按钮和 Home Assistant 界面菜单，不需要敲代码，也不需要焊接任何电线。
+每块 XIAO ESP32-C5 运行一种固件。先按用途选型号，再按对应章节完成烧录、配对或配置。
 
-> **核心原则：1 块板子 = 1 个专职小工具。**  
-> 每一块 XIAO ESP32-C5 同一时间刷入并运行下面 9 款固件中的 1 款。以后想给它换个用途，插回电脑重新点一次网页烧录即可直接覆盖。
 
----
+| 固件                             | 用途                                                  | 烧录后怎么接入                                                                             |
+| -------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| [T1](#t1-无线-zigbee-网关)       | 把 Zigbee 按钮、传感器和开关接入 Home Assistant（HA） | C5 连 Wi-Fi 后添加到 HA，再开放 Zigbee 入网                                                |
+| [T2](#t2-usb-thread-接收棒)      | 通过 USB 为 HA 主机接入 Thread                        | 接到 HA 主机，在 OpenThread Border Router 中选择串口，再用手机添加 Matter over Thread 设备 |
+| [T3](#t3-蓝牙传感器与房间定位)   | 读取蓝牙传感器，或比较各房间收到的蓝牙信号            | C5 连 Wi-Fi 后添加到 HA，接收 BTHome 广播或登记随身设备                                    |
+| [T4](#t4-无线-thread-边界路由器) | 通过 Wi-Fi 把 Thread 网络连到家里的局域网             | C5 连 Wi-Fi 后添加到 HA，通过板载网页加入家庭 Thread 网络                                  |
+| [T5](#t5-无线接收桥与配套按钮)   | 用两块 C5 做一个接入 HA 的无线遥控按钮                | 接收桥连 5 GHz Wi-Fi，配套按钮上电后自动寻找接收桥                                         |
+| [T6](#t6-zigbee-中继)            | 延伸现有 Zigbee 网络的覆盖范围                        | 在现有 Zigbee 网关开放入网，给中继板供电                                                   |
+| [T7](#t7-thread-中继)            | 延伸现有 Thread 网络的覆盖范围                        | 通过电脑 USB 把家庭 Thread 凭据写进中继板                                                  |
+| [T8](#t8-wi-fi-走动检测)         | 检测房间里的走动                                      | C5 连 Wi-Fi 后添加到 HA，在房间安静时完成校准                                              |
+| [T9](#t9-无线频谱扫描)           | 查看周边 Wi-Fi 占用和 Zigbee、Thread 信道建议         | C5 连 Wi-Fi 后添加到 HA，等待扫描结果                                                      |
 
-## 一、先对号入座：根据你家里的设备选刷几号工具？
+## 烧录固件
 
-| 你手头有什么设备 / 想解决什么问题 | 该刷几号固件 | 插在哪里供电 | 需要几块 C5 |
-| --- | --- | --- | --- |
-| 家里有 **Zigbee 设备**（包装盒印有 Zigbee 的温湿度计、门磁、人体传感器、开关、灯泡，如绿米 Aqara / 小米 / 涂鸦 / 宜家 / SONOFF），直接接入 HA | **T1 · 无线 Zigbee 3.0 网关** | 插在客厅墙面任意 USB 充电头上 | 1 块 |
-| 家里有 **Thread / Matter 设备**（包装盒印有 Thread 网格标或 Matter 标的灯泡、插座、门锁），且 HA 主机方便插 USB | **T2 · USB Thread 边界接收棒**（首选最稳） | 直接插在 Home Assistant 主机 USB 口上 | 1 块 |
-| 家里有 **蓝牙温湿度计**，或想拿**手机 / 手表 / 防丢器**实现「人走到哪个房间，哪个房间的灯自动亮」 | **T3 · 5G 蓝牙代理与房间定位器** | 插在每个房间的手机 USB 充电头上 | 每个房间 1 块 |
-| 家里有 **Thread 设备**，但 HA 装在虚拟机 / NAS 里或锁在弱电箱铁盒里**不方便插 USB** | **T4 · 5G 无线 Thread 边界路由器** | 插在客厅墙面任意 USB 充电头上 | 1 块 |
-| 想自己做一个**免布线床头无线开关**（单击开灯、双击关全屋、长按切场景，毫秒级响应） | **T5 · 5G 无线接收桥** + **配套无线按钮** | T5 插屋里充电头；按钮插充电宝或床头充电头 | 2 块（1 收 1 发） |
-| 家里最里面的卧室 / 阳台隔了两堵墙，**Zigbee 门磁或温湿度计老掉线** | **T6 · Zigbee 穿墙信号放大器** | 插在走廊中间的 USB 充电头上当「传话筒」 | 按需 1~2 块 |
-| 家里远端房间的 **Thread / Matter 灯泡或门锁信号弱、响应慢** | **T7 · Thread 穿墙信号放大器** | 电脑写好凭据后，插在走廊中间的 USB 充电头上 | 按需 1~2 块 |
-| 手上**没有任何传感器**，想光靠一块裸板检测房间里有没有人走动 | **T8 · 免传感器 Wi‑Fi 波纹走动检测器** | 插在房间角落的 USB 充电头上 | 每个要测的房间 1 块 |
-| 家里无线设备偶发卡顿，想查查**周围 Wi‑Fi 有多挤、Zigbee 和 Thread 设几号频道最干净** | **T9 · 全屋 2.4G / 5G 无线频谱体检仪** | 插在客厅任意 USB 充电头上 | 1 块 |
+1. 扣好板子附带的天线，用可传数据的 USB-C 线把 C5 接到电脑。
+2. 用桌面版 Chrome 或 Edge 打开[网页烧录器](https://seeed-projects.github.io/Seeed-Homeassistant-Discovery/flasher/#xiao-c5-suite)。找到对应的 T1–T9 卡片，点 **安装固件** 或 **安装并配网**。如果线上页面没有这组卡片，可在电脑上打开仓库自带的烧录页，见下方步骤。
+3. 在浏览器串口列表选择 C5 对应的 `USB JTAG/serial debug unit`，点击 **连接（Connect）**。若列表没有该设备，先换一根数据线。仍找不到时，按住板载 **BOOT** 键插上 USB，松手后重试。
+4. 点击 **Install** 开始烧录。换用途且需要清除旧配置时，选择 **Erase device**。清除会移除板上保存的 Wi-Fi 或入网配置。看到 **Installation complete!** 后，继续对应章节的操作。T7 写凭据前先保留 USB 连接。
 
----
-
-## 二、开工前必做的 3 件小事（只需准备一次）
-
-### 1. 扣紧包装盒自带的黑色贴片天线（极其重要！）
-打开 XIAO ESP32-C5 包装盒，取出附带的那片黑色软贴片天线，对准板子上的金色圆形小天线座垂直往下按，听到轻微「**咔哒**」声即扣紧。不扣天线时无线距离不到半米，扣好后才能穿墙覆盖全屋。
-
-### 2. 准备一根能传数据的 USB Type-C 线 + 电脑 Chrome / Edge 浏览器
-- 请使用手机原装数据线或确认能传数据的 Type-C 线（桌面小风扇送的纯充电线电脑认不出设备）。
-- 网页在线烧录使用浏览器串口功能，请用电脑版 **Chrome** 或 **Edge** 打开烧录页（Safari 和手机浏览器不支持串口烧录）。
-
-### 3. 在 Home Assistant 装好 `Seeed HA Discovery` 插件（T1 / T3 / T4 / T5 / T8 / T9 用）
-如果你要刷 **T1、T3、T4、T5、T8、T9** 这六款走家里 5G Wi‑Fi 的工具，先在 Home Assistant 装一次本插件（已装过直接跳过）：
-- **方法 A（通过 HACS 安装）**：打开 HA → 左侧 `HACS` → 右上角 `⋮` → `自定义存储库（Custom repositories）` → 地址填 `https://github.com/Seeed-Projects/Seeed-Homeassistant-Discovery`，类别选 `集成（Integration）` → 下载安装 **Seeed HA Discovery** → 重启一次 Home Assistant。
-- **方法 B（直接拷文件夹）**：把仓库里的 `Seeed-Homeassistant-Discovery/custom_components/seeed_ha_discovery` 整个文件夹复制到你 HA 配置目录的 `config/custom_components/seeed_ha_discovery` → 重启一次 Home Assistant。
-
----
-
-## 三、通用烧录与连网操作（所有工具第 1 步都一样）
-
-### 第 1 步：网页一键把固件刷进 C5（约 1 分钟）
-1. 用数据线把 XIAO ESP32-C5 插到电脑 USB 口。
-2. 用电脑 Chrome / Edge 打开烧录页（本地预览地址 `http://localhost:8090/flasher/#xiao-c5-suite`，或在线烧录页地址）。
-3. 找到你要做的那个工具卡片（`T1` ~ `T9`），点击绿色的 **「安装固件」** 或 **「安装并配置 5G Wi‑Fi」** 按钮。
-4. 浏览器左上角会弹出一个串口选择框，选中带有 **`USB JTAG/serial debug unit`** 字样的那一项，点 **连接（Connect）**。
-   > 💡 **没看到这个端口？** 先检查是不是纯充电线；如果线没问题，用指甲按住板子上的微型按键 **`BOOT`** 别松手，重新插上 USB 线后再松手，列表里就一定会出现它。
-5. 在接下来的弹窗点 **`Install ...`** → 勾选 **`Erase device`（清空旧数据安装）** → 点 **`Install`**，等待圆圈进度条转完显示 `Installation complete!` 即烧录成功。
-
-### 第 2 步：联网类工具怎么连上家里 5G Wi‑Fi 并加进 HA（仅 T1 / T3 / T4 / T5 / T8 / T9 需要）
-> `T2、T6、T7` 不连 Wi‑Fi，刷完直接看下面各自章节即可。
-
-1. **在刷完自动弹出的配网页选择家庭 Wi‑Fi（最推荐）**：烧录刚一完成，弹窗会自动跳转到 **`Configure Wi-Fi`** 页面并列出周围 **2.4G 与 5G 双频 Wi‑Fi**（家里有 5G 频段时优先推荐选 5G）→ 输入密码点 **`Connect`**。连接成功后点 **`Visit Device`**（或后续在 HA 设备页点左侧 **`Visit`**）即可打开板子自带的实时控制与状态后台页：
-
-   ![设备内置本地状态与控制后台页](assets/device-visit-portal.png)
-
-   > 💡 **不小心把配网弹窗关掉了怎么办？** 打开手机或电脑的 Wi‑Fi 列表，连上板子自己发出的免密码热点 **`Seeed-C5-xxx`**，浏览器打开 `http://192.168.4.1`，填你家的 2.4G / 5G Wi‑Fi 名称和密码点保存即可。
-2. **在 Home Assistant 一键认领与日常控制**：打开 Home Assistant → 左下角 **`设置` → `设备与服务`** → 页面最上方会自动跳出蓝色的 **`已发现：Seeed HA Discovery`** 卡片 → 点 **`配置` → `提交`**，选一下所在房间即接入完成。进入设备页后，左侧 **`Device info → Visit`** 可随时打开上面的板子本地后台，中间 **`Controls`** 卡片可直接点击功能开关，下方 **`Sensors`** 实时显示频段、信道与业务传感器：
-
-   ![Home Assistant 设备页点击位置参考（左侧 Visit 入口与中间 Controls 开关）](assets/ha-device-overview.png)
-
-### 认识板子上的 1 盏灯和 1 个按键（所有工具通用）
-- **黄色小灯慢闪**：正在等待配 Wi‑Fi，或者正在等待加入 Zigbee / Thread 网络。
-- **黄色小灯常亮**：已经连上网络，正在正常工作。
-- **想推翻重配**：通电状态下按住板子上的 **`BOOT`** 小按钮**满 5 秒**松手，板子会自动清空已保存的无线配置并重启回到初始待配状态。
-
----
-
-## 四、九款工具逐个手把手接入与测试教程
-
----
-
-### 【T1】无线 Zigbee 3.0 网关 —— 3 步把 Zigbee 设备接进 HA
-
-- **适合什么情况**：手里有绿米 Aqara、小米、涂鸦、宜家、SONOFF 等包装上印有 **Zigbee** 的温湿度计、门窗磁、人体传感器、智能插座、开关或灯泡，通过 2.4G / 5G Wi‑Fi 与 `Seeed HA Discovery` 直接接入 Home Assistant。
-- **一步步怎么操作**：
-  1. **刷机并连上家里 5G Wi‑Fi**：在烧录页 **T1** 卡片点击绿色主按钮刷入固件 → 在弹窗里选择家里的 **5G Wi‑Fi** 输入密码连接 → 拔下来插到客厅任意手机 USB 充电头上（黄灯常亮）。
-  2. **在 HA 里一键添加网关**：打开 HA **`设置` → `设备与服务`**，点击页面上方自动跳出的 **`XIAO C5 5G Zigbee Gateway`** 完成配置添加。
-  3. **把你家里的 Zigbee 设备配对进来（测试效果）**：
-     - 在 HA 的 `XIAO C5 5G Zigbee Gateway` 设备页打开 **`Permit Join (10 min)`（允许入网）**。也可以点 **`Visit`**，从板子本地网页打开同一个开关。黄灯闪烁时，网关开放 10 分钟入网窗口。
-     - 让子设备进入配对模式。SONOFF SNZB-01P 的配网键在后盖内，长按 5 秒，红灯慢闪后松手。红灯常亮约 3 秒后熄灭表示按钮已入网。
-     - 网关收到入网通知后，**`Paired Zigbee Devices`** 计入该设备，**`Last Zigbee Event`** 显示 `Joined 0x…`。随后网关读取型号并添加对应的开关或传感器。看到 `SNZB-01P actions ready` 后，按正面大键，在该按钮的 **`Action`** 实体中查看 `single`、`double` 或 `long`。
-  4. **查看子设备并接入自动化**
-     - 使用 T1 固件 1.0.4 和 Seeed HA Discovery 3.10.5 或更新版本。在 **设置 → 设备与服务 → Seeed HA Discovery → 设备** 中可找到每个 Zigbee 子设备的独立卡片，卡片显示它经由 T1 网关连接。更新时，旧的按键、传感器和开关实体会移到对应卡片，并保留原有实体 ID。
-     - 无线按钮卡片包含 **`Button`** 事件实体。每次按键都会更新时间戳，连续执行同一种动作也会逐次更新。在自动化中为这个实体添加**状态**触发器。用 `event_type` 区分单击（`single_press`）、多击（`multi_press`）和长按（`long_press_start`）。双击的 `press_count` 为 `2`。温湿度等数值可用**数值状态**触发器，开关或门磁可按状态变化触发。
-     - 复测 SNZB-01P 时，可在 **开发者工具 → 状态** 查看动作实体的 `single_count`、`double_count` 和 `long_count`。这三项分别记录网关自启动以来收到的单击、双击和长按次数，`lqi` 是最近一次收到动作时的 Zigbee 链路质量。
-     - 电池设备入网或唤醒时，网关读取设备支持的剩余电量和电压。首次使用或更新 T1 后，按一下 SNZB-01P 的正面大键可唤醒它，电池读数在收到设备回复后显示在按钮卡片中。
-- **进阶可选（已有 Zigbee2MQTT 的重度玩家）**：如果你家里已有大量冷门杂牌设备并习惯使用 Zigbee2MQTT，可展开烧录页 T1 卡片底部的折叠栏，改刷内置的 **USB Zigbee2MQTT 接收棒版** 插到 HA 主机 USB 口使用。
-
----
-
-### 【T2】USB Thread 边界接收棒 —— 把家里的 Thread / Matter 设备接进 HA
-
-- **适合什么情况**：手里有印着 **Thread** 标志（常见为 **Matter over Thread**）的智能灯泡、插座、门磁、智能门锁，且 HA 主机上有空闲 USB 口。
-- **一步步怎么操作**：
-  1. **刷机并插到 HA 主机**：电脑网页刷好 **T2** 固件，拔下来**插到 HA 主机的 USB 口上**（黄灯常亮）。
-  2. **绑定 HA 官方插件（网页卡片下方的 4 条参数就是填在这里！）**：
-     - 打开 HA **`设置` → `加载项` → `加载项商店`**，搜索安装官方的 **`OpenThread Border Router`**；
-     - 点进该加载项顶部的 **`配置`（Configuration）** 页：
-       - **`device`（串口设备）**：点下拉框，选中带 `Espressif_USB_JTAG_serial_debug_unit` 的那一项；
-       - **`baudrate`（波特率）**：选 `460800`；
-       - **`flow_control`（硬件流控）**：关闭（取消勾选）；
-       - 如果看到频道（Channel）选项，建议选 `25`（正好和上面 T1 Zigbee 的 `20` 频道错开，两边绝不抢道）；
-     - 点**保存**，切回「信息」页点击**启动**。
-  3. **把家庭 Thread 通行证同步到你手机上**：
-     - 等半分钟后，打开 HA **`设置` → `设备与服务` → `Thread` → 点 `配置`**，确认刚刚生成的 OpenThread 网络处于「首选网络（Preferred network）」位置（如果不是，点一下设为首选）；
-     - 拿出你的手机，打开 **Home Assistant 手机 App** → 左下角 `设置` → `伴侣应用（Companion App）` → `故障排除（Troubleshooting）` → 点击 **`同步 Thread 凭据`（Sync Thread credentials）**。
-  4. **扫码把你的 Thread 设备加进 HA（测试效果）**：
-     - 给你的 Matter over Thread 灯泡或插座通电（新设备通电默认处于配对状态）；
-     - 在 **手机 Home Assistant App** 里打开 `设置` → `设备与服务` → 右下角 **`添加集成` → `添加 Matter 设备`**；
-     - 对准设备机身或说明书上的 **Matter 二维码**一扫，等几十秒手机提示添加成功，就能在 HA 界面里秒开秒关这盏灯了！
-
----
-
-### 【T3】5G 蓝牙代理与房间定位器 —— 读蓝牙温湿度计 +「人到哪个房间亮哪个灯」
-
-- **适合什么情况**：
-  1. 把房间里的蓝牙温湿度计/门磁（BTHome 广播格式）通过高速 5G Wi‑Fi 接进 HA；
-  2. 在客厅、书房、卧室各插一块，靠你口袋里的手机、手表或钥匙扣防丢器自动判断**你在哪个房间**，做到人进书房书房灯亮、人回卧室书房灯自动关。
-- **一步步怎么操作**：
-  1. **刷机连 5G 并加进 HA**：按上面「第三章」通用步骤刷好 **T3**，弹窗填好家里 **5G Wi‑Fi**，去 HA「设置 → 设备与服务」把自动发现的设备添加进来，按摆放位置改个好记的名字（例如 `书房蓝牙代理`），然后插在该房间的手机充电头上。
-  2. **玩法一：免配对接入蓝牙温湿度计（测试效果）**：
-     - 把支持未加密 BTHome v2 广播的蓝牙传感器（如刷了开源 BTHome 固件的小米温湿度计 2、Shelly BLU 系列等）放在房间里；
-     - **不需要按任何配对键**，等 5 ~ 10 秒打开 HA 里的这台 T3 设备页，下面就会自动多出它的温度、湿度、电量和信号强度读数！
-  3. **玩法二：登记你的手机或防丢器，测试房间定位**：
-     - 在 HA 里点进这台 T3 设备 → 点击设备信息卡片里的 **`访问`（Visit）**（会直接在浏览器打开板子自己的后台网页 `http://<板子IP>/`）；
-     - 往下拉找到 **`Tracked Devices (Room Presence)`** 区域：
-       - **左边小格（名字）**：填一个英文代号，比如 `xiaodu_phone`（⚠️ **关键：家里每个房间的 T3 左边都填这同一个名字**）；
-       - **右边大格（你的随身设备标识）**：按你随身带的东西三选一填写：
-         - **用蓝牙防丢器 / 手环（最省心）**：把防丢器贴在 C5 板子旁边等 5 秒，刷新一下板子网页，看上面 `Nearest Beacon MAC` 显示的那串 `AA:BB:CC:DD:EE:FF` 地址，原样抄进右边格子；
-         - **用安卓手机**：打开手机 Home Assistant App → `设置` → `伴侣应用` → `管理传感器` → 蓝牙传感器分类下点进 **`BLE Transmitter`（蓝牙发射器）** 打开开关，把底下显示的 `UUID`（形如 `xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`）复制填进右边格子；
-         - **用苹果 iPhone / Apple Watch**：填入该设备的 32 位十六进制身份密钥（`IRK`）；
-     - 点击绿色 **`Save Tracked Devices`** 按钮，板子自动重启。
-     - **怎么确认定位通了**：回到 HA 这台 T3 设备页，会多出一个叫 **`Tracked xiaodu_phone RSSI`** 的信号值（离得越近数字越大，如 `-50 dBm`；离开房间超过 15 秒变成 `-100 dBm`）。拿着手机在两个插了 T3 的房间来回走，看哪边的数字更大，HA 就知道你在哪间房！
-     - **进阶连上自动开关灯**：把仓库 `home-assistant/room_presence_template.yaml` 加入 HA 配置生成「当前所在房间」传感器，再把 `blueprint_room_follow.yaml` 拷进 HA `config/blueprints/automation/seeed/` 目录，就能在 HA「自动化 → 蓝图」里勾选房间和灯一键启用了。
-
----
-
-### 【T4】5G 无线 Thread 边界路由器 —— 不插主机 USB 口的无线 Thread 网关
-
-- **适合什么情况**：你想接 Thread 设备，但你的 Home Assistant 装在虚拟机、群晖 NAS 里，或者主机塞在门口金属弱电箱里信号根本出不来——不想往主机上插 T2 时，拿一块 C5 刷 **T4** 插在客厅插座上就能隔空当网关。
-- **一步步怎么操作**：
-  1. **刷机连 5G 并加进 HA**：确保家里路由器开启了常规 IPv6；刷入 **T4**，弹窗连上家里 **5G Wi‑Fi**，在 HA「设置 → 设备与服务」点自动发现添加它，插在客厅任意 USB 充电头上。
-  2. **两种用法任选其一**：
-     - **家里之前没有任何 Thread 网络**：通电连上 5G Wi‑Fi 后，它已经自己在 25 号频道建好了一张新的 Thread 网！看 HA 里它的 `Thread Role` 显示 `leader` 就说明已经就绪。
-     - **家里已经有 HA Thread 网络，想让它并入同一张网（板子网页那个输入框就是干这个的！）**：
-       1. 打开 HA **`设置` → `设备与服务` → `Thread` → 点 `配置`** → 在首选网络卡片右上角点 **`ⓘ` 图标** → 复制弹窗里那长串 `0e080000...` 开头的字符（`Active Dataset TLV`）；
-       2. 在 HA 点进这台 T4 设备的 **`访问`（Visit）** 打开板子网页，找到 **`Join Existing HA Thread Network (TLV)`** 输入框，粘贴进去点提交；
-       3. 等几秒刷新，HA 里 `Thread Role` 变成 `router` 或 `leader`、`Thread Network Name` 变成你家的网络名，即并网成功！
-
----
-
-### 【T5】5G 极速无线接收桥 + 配套无线按钮 —— 两块 C5 做免布线遥控开关
-
-- **适合什么情况**：床头没留双控开关、书桌底下想贴个一键静音/开灯按钮——拿 **2 块 C5**，第 1 块刷 **T5** 插充电头当接收器，第 2 块刷「配套无线按钮」插充电宝或床头充电头，不用配对也不用给按钮填 Wi‑Fi 密码，一按毫秒级触发 HA 动作！
-- **一步步怎么操作与测试**：
-  1. **刷第 1 块 C5（接收桥）**：在烧录页 **T5** 卡片点绿色主按钮烧录 → 弹窗连上家里 **5G Wi‑Fi** → 在 HA「设置 → 设备与服务」添加这台 `XIAO C5 5G ESP-NOW Bridge`，保持通电。
-  2. **刷第 2 块 C5（无线遥控按钮）**：
-     - 把第 2 块 C5 插到电脑上；
-     - 点开烧录页 **T5 卡片下方的折叠栏「🔘 第 2 块 C5：一键刷入配套无线按钮」**，点击里面的烧录按钮直接刷入；
-     - **刷完不需要配任何 Wi‑Fi！** 直接留在电脑上或插在充电宝上都能测。
-  3. **按按键看 HA 实时跳字（测试效果）**：
-     - 打开 HA 里第 1 块 T5 的设备页，盯着 **`Last Button Action`** 这一行，用手按第 2 块板子上的 **`BOOT`** 小按钮：
-       - **按一下松手（单击）** → 瞬间跳成 **`single_press`**；
-       - **快速连按两下（双击）** → 瞬间跳成 **`double_press`**；
-       - **按住约 1 秒（长按）** → 瞬间跳成 **`long_press`**；
-       - 每次显示 1 秒后会自动归零回 `idle`，方便你连续按也能每次触发（发射成功时第 2 块黄灯只闪一下就灭；如果连闪 3 下，说明第 1 块 T5 没通电或不在附近）。
-  4. **在 HA 里绑定控制一盏灯**：
-     - 打开 HA **`设置` → `自动化与场景` → 右下角 `创建自动化` → `创建新的自动化`**；
-     - **当（添加触发条件）**：选 `实体` → `状态` → 实体搜 `Last Button Action` → **变为（To）** 手动填 `single_press`；
-     - **那么做（添加动作）**：选 `灯光` → `切换（Toggle）` → 选中你想控制的房间灯 → 点**保存**！双击和长按用同样方法还能再绑两个不同场景。
-
----
-
-### 【T6】Zigbee 3.0 穿墙信号放大器 —— 3 秒解决远端传感器掉线
-
-- **适合什么情况**：家里已经装好了 **T1**（或任何其他 Zigbee 网关），但隔了两堵墙的卫生间漏水贴、阳台门磁老失联——刷一块 **T6** 插在过道插座上接力传信号。
-- **一步步怎么操作（全程无需填 Wi‑Fi）**：
-  1. 在电脑网页点 **T6** 卡片「安装固件」，刷完拔下来插在走廊的 USB 充电头上，此时板子上的**黄灯一闪一闪**（代表正在找你家的 Zigbee 网）。
-  2. 打开 HA 里的 **`Zigbee2MQTT`** 界面点顶部 **`允许入网`（Permit join）**（如果你用的是 HA 内置的 `ZHA` 集成，则打开 `设置 → 设备与服务 → Zigbee Home Automation → 添加设备`）。
-  3. **等 3 秒钟**：手里的 C5 板子黄灯自动从闪烁变成**常亮**，同时 HA 页面跳出一台名叫 **`XIAO-C5-ZB-Repeater`** 的新设备！
-  4. **怎么测试成功了**：在 HA 里点一下这台新设备的开关按钮，走廊插座上那块 C5 的小黄灯会跟着亮灭；过一会儿远端传感器的信号格数（`LQI`）就会明显回升。
-
----
-
-### 【T7】Thread 穿墙信号放大器 —— 网页一键写凭据，消除 Thread 信号死角
-
-- **适合什么情况**：家里已经有了 Thread 网络（装好了 **T2** / **T4**，或者家里有 Apple TV / HomePod mini），想给走廊加一个大功率信号中继点，让最远房间的 Matter over Thread 灯泡/门锁不掉线。
-- **一步步怎么操作（烧录页 T7 卡片下方那个粘贴框就是在这用的！）**：
-  1. **刷入固件后先别拔 USB 线**：在电脑烧录页点 **T7** 卡片「安装固件」，进度条走完关闭弹窗，**保持这块 C5 继续插在电脑 USB 口上**（此时板子黄灯慢闪）。
-  2. **去 HA 复制你家的 Thread 网络通行证**：
-     - 打开 HA **`设置` → `设备与服务` → `Thread` → 点 `配置`**；
-     - 在「首选网络」卡片右上角点一下圆圈 **`ⓘ` 图标**；
-     - 弹窗里会显示一长串 `0e080000...` 开头的字母加数字（`Active Dataset TLV`），把它**完整复制下来**。
-  3. **回烧录页点一下写进板子**：
-     - 点开烧录页 **T7 卡片下方的折叠栏「🔑 刷后一键写入家庭 Thread 网络凭据」**；
-     - 把刚才复制的那长串字符粘贴进输入框，点击 **`通过 USB 写入凭据并重启入网`**；
-     - 浏览器弹出串口框时，再选一次这块 `USB JTAG/serial debug unit` 点连接。
-  4. **怎么确认成功了**：网页显示绿字「`✅ 写入成功！`」，同时低头看手里的 C5——等 3 ~ 5 秒重启完，**板子黄灯由慢闪变成稳定常亮**，就证明它已经成功连进你家的 Thread 网格了！现在拔下来插到走廊任意 USB 充电头上即可长期工作。
-
----
-
-### 【T8】免传感器 Wi‑Fi 波纹走动检测器 —— 一块裸板感知房间有人走动
-
-- **适合什么情况**：不想买红外人体传感器也不想接线，直接拿一块裸 C5 插在房间角落充电头上，有人在屋里走动搅动了路由器和 C5 之间的无线电波，HA 就能立刻知道「屋里有人在动」。
-- **一步步怎么操作与测试**：
-  1. **刷机连 5G 并加进 HA**：刷好 **T8**，弹窗连上家里 **5G Wi‑Fi**，在 HA「设置 → 设备与服务」点自动发现添加 `XIAO C5 Wi-Fi Wave Motion`。
-  2. **选个好位置并给它 10 秒钟记住空房间**：
-     - 把它插在房间另一侧墙角的充电头上（建议与路由器隔开 2 米以上，让「路由器 — 人常走过的区域 — 这块 C5」跨过房间中央）；
-     - **刚插上电的前 10 秒，人先走出房间（或坐在椅子上完全不动）**，让它自动采集 6 秒空房间的平静电波（HA 里 `Room Wave Status` 会从 `calibrating` 变成 `clear`）。
-  3. **走进房间测试效果**：
-     - 打开手机 HA 盯着这台设备的页面，起身在房间里走两步：
-       - **`Wi-Fi Motion`** 会立刻从 `0` 变成 **`1`**；
-       - **`Room Wave Status`** 从 `clear` 变成 **`moving`**；
-       - **`Movement Score`**（活动能量分，`0` ~ `100%`）明显跳高；
-     - 走出房间静止几秒后，数值自动回到 `0` 和 `clear`。
-  4. **搬动家具后怎么重新校准**：趁屋里没人时，在 HA 设备页点一下 **`Recalibrate Baseline`** 开关（点开后它会自动弹回关闭并重新校准 6 秒）。
-     > 💡 *注*：无线波纹专门捕捉**走动与肢体动作**；如果你坐在椅子上长时间一动不动，搭配同房间的 **T3 手机定位** 一起用（使用 `home-assistant/blueprint_room_follow.yaml` 蓝图），就能做到「忘带手机进屋也能亮灯，坐着不动看书也绝不误关灯」。
-
----
-
-### 【T9】全屋 2.4G / 5G 无线频谱体检仪 —— 一眼看清谁在干扰、推荐最佳频道
-
-- **适合什么情况**：总觉得家里的智能开关偶尔慢半拍，想知道邻居家的 Wi‑Fi 把哪几个频道占满了，以及你家的 **T1（Zigbee）** 和 **T2（Thread）** 到底设在几号频道最稳。
-- **一步步怎么操作与读数**：
-  1. **刷机连 5G 并加进 HA**：刷好 **T9**，弹窗连上家里 **5G Wi‑Fi**，在 HA「设置 → 设备与服务」添加 `XIAO C5 RF Spectrum Doctor`，插在客厅充电头上。
-  2. **等 10 秒看体检报告（测试效果）**：点进 HA 设备页，直接看这几项大白话结果：
-     - **`2.4 GHz Congestion` / `5 GHz Congestion`**：家里 2.4G 和 5G 频段的拥堵百分比（数字越小越干净）；
-     - **`Nearby APs 2.4G` / `5G`**：周围搜到了多少个邻居家的路由器信号；
-     - **`Recommended Zigbee Channel`**：根据你家实测环境算出来的**最佳 Zigbee 频道号**（直接拿去填在 T1 的 `channel:` 里）；
-     - **`Recommended Thread Channel`**：和上面自动错开、互不干扰的**最佳 Thread 频道号**（直接拿去设在 T2 的频道里）；
-     - **`Channel Separation Advice`**：一句话错频总结建议。
-  3. 它每 60 秒自动重扫一次；想立刻刷新一遍体检结果，点一下设备页里的 **`Rescan Spectrum Now`** 开关即可。
-
----
-
-## 五、常见问题 30 秒急救包
-
-| 遇到的现象 | 一步解决办法 |
-| --- | --- |
-| 点网页烧录按钮后，列表里没有 `USB JTAG/serial debug unit` | 1. 换一根能传数据的手机 Type-C 线；2. 按住板子上的小按键 `BOOT` 不松手，插上 USB 线后再松手重试。 |
-| 刷完弹窗点 `Configure Wi-Fi` 找不到我家 Wi‑Fi 名字 | 支持 **2.4G 与 5G 双频 Wi‑Fi**；若弹窗未搜到目标名称，可连板子发出的 `Seeed-C5-xxx` 热点访问 `http://192.168.4.1` 手动填写。 |
-| 板子黄灯已经常亮连上 Wi‑Fi 了，但 HA 没弹出「已发现」 | 1. 确认 HA 已装好第二章说的 `Seeed HA Discovery` 插件并重启过 HA；2. 若路由器开了 AP 隔离拦住了自动广播，可在 HA「设备与服务 → 添加集成 → 搜 Seeed HA Discovery」里直接输入板子的 IP 地址手动添加。 |
-| 想改换这块的 Wi‑Fi 密码，或者把 Zigbee/Thread 放大器换到别的家庭网 | 通电状态下按住板子上的 `BOOT` 小键**满 5 秒**松手，板子清空记忆重启，黄灯恢复闪烁即可重新配置。 |
-| 这块 C5 测完了 T8，想改成 T3 用可以吗？ | 完全可以！直接插回电脑 USB 口，在烧录网页点 T3 的安装按钮并勾选 `Erase device`，1 分钟就变成新工具了。 |
-
----
-
-## 附：工程目录与开发者自行编译说明（普通用户无需操作）
-
-所有预编译 `.factory.bin` 固件均已内置于 `../docs/flasher/firmware/XIAO_ESP32C5_Suite/`，网页即点即刷。如需修改源码并在本地基于 **`ESP-IDF v6.1.1`** 重新构建：
-
-```text
-xiao-c5-suite/
-├── components/           # 5G 配网 + Seeed HA Discovery 服务端、ESP-NOW 对频协议与频谱扫描公共组件
-├── firmware/             # T1 ~ T9 九款独立纯 ESP-IDF 工程源码
-├── examples/             # 配合 T5 使用的 5G ESP-NOW 无线按钮工程源码
-├── home-assistant/       # 房间判定模板、灯随人动自动化蓝图与全屋仪表盘配置
-└── tools/build_and_sync.sh
-```
+**打开仓库自带的烧录页**　下载或克隆完整的 Seeed Home Assistant Discovery 仓库。在含 `docs` 目录的仓库根目录打开终端，运行以下命令，再用浏览器打开[本地烧录页](http://localhost:8090/flasher/#xiao-c5-suite)。如果这个页面已经打开，可以直接使用。
 
 ```bash
-./xiao-c5-suite/tools/build_and_sync.sh --build
+python3 -m http.server --bind 127.0.0.1 --directory docs 8090
 ```
+
+## 连接家庭 Wi-Fi 并添加到 HA
+
+这组操作用于 **T1、T3、T4、T5 接收桥、T8、T9**。T2、T6、T7 和 T5 配套按钮按各自章节接入。
+
+1. **安装 Seeed HA Discovery**。已安装的用户可直接配网。首次使用时，在 HACS 的自定义存储库中添加项目，类型选 **集成（Integration）**，安装后重启 HA。手动安装可将仓库里的 `custom_components/seeed_ha_discovery` 复制到 HA 配置目录的 `custom_components/`。详见[集成安装步骤](../README_CN.md#1-安装-home-assistant-集成)。
+2. **给 C5 配网**。烧录完成后，在 **Configure Wi-Fi** 里选择家庭 Wi-Fi，输入密码后点 **Connect**。T5 接收桥和配套按钮一起使用时，接收桥选择 **5 GHz** 网络。如果关掉了弹窗，可以连接 C5 发出的 `Seeed-C5-...` 热点，再打开 `http://192.168.4.1` 输入家庭 Wi-Fi 名称和密码。
+3. **在 HA 添加 C5**。让 C5 和 HA 位于可互相访问的局域网。在 HA 打开 **设置 → 设备与服务**，配置发现的 **Seeed HA Discovery** 设备。完成后，在设备页用 **访问（Visit）** 打开板载网页，或直接在 HA 查看控制开关和传感器。
+
+如果 C5 已连网但 HA 没有发现它，在路由器的已连接设备列表找到板子的 IP，再通过 **设置 → 设备与服务 → 添加集成 → Seeed HA Discovery** 手动添加。
+
+## 各固件的配对与使用
+
+### T1 无线 Zigbee 网关
+
+**准备**　先给 T1 配置 Wi-Fi 并在 HA 添加 `XIAO C5 5G Zigbee Gateway`。把要配对的 Zigbee 子设备放在网关附近并装好电池或接通电源。
+
+1. **开放入网**。在 HA 网关设备页打开 **Permit Join (10 min)**。也可点 **访问（Visit）**，在板载网页开启同一开关。黄灯闪烁表示已开放入网，窗口为 10 分钟。
+
+![Home Assistant 设备页上的访问入口和控制区](assets/ha-device-overview.png)
+
+2. **让子设备进入配对模式**。
+
+   - **SONOFF SNZB-01P**　长按配网键约 5 秒，红灯慢闪时松手。红灯常亮约 3 秒后熄灭表示配对成功。[SONOFF 配对说明](https://support.sonoff.tech/snzb-01p-usermanual/)
+   - **Seeed Studio IoT Button**　确认按钮已经刷入 Zigbee 固件，长按主键超过 5 秒进入配对模式。配对完成后用短按验证上报。[Seeed 按钮接入说明](https://wiki.seeedstudio.com/seeed_iot_button_with_zigbee/)
+   - **涂鸦按钮及其他传感器**　按该型号的说明触发配对。相同商品名下可能有不同型号，优先按机身或设备读出的型号查找配对方法。
+3. **确认入网和上报**。先在网关设备页看 **Paired Zigbee Devices** 是否增加，以及 **Last Zigbee Event** 是否出现设备加入记录。再到 **设置 → 设备与服务 → Seeed HA Discovery → 设备** 打开子设备卡片。按一下按钮，检查 **Button** 事件时间是否更新。温湿度计则等它首次上报后查看温湿度。电池读数显示 `Unknown` 时，可用正面按键唤醒 SNZB-01P，再等待设备回复。
+4. **接入自动化**。打开 **设置 → 自动化与场景**，创建自动化。触发器选择 **状态**，实体选子设备的 **Button**，将「变为」留空。这样每次按键都能触发。想只在单击时开灯，可加一个模板条件 `{{ trigger.to_state is not none and trigger.to_state.attributes.get('event_type') == 'single_press' }}`，再选择要开的灯。若想核对是否漏报，在 **开发者工具 → 状态** 查看按钮的事件时间和 `Action` 实体上的动作计数。温湿度也可以用数值状态触发器，门磁和开关可以用状态变化触发器。
+
+
+| 按钮动作   | HA 事件属性                                                                         |
+| ---------- | ----------------------------------------------------------------------------------- |
+| 单击       | `event_type` 为 `single_press`                                                      |
+| 双击或三击 | `event_type` 为 `multi_press`，`press_count` 为 `2` 或 `3`                          |
+| 长按       | `event_type` 为 `long_press_start`。按松手上报的型号会在松手时发出 `long_press_end` |
+
+能触发的动作取决于按钮型号和按钮本身运行的固件。所有设备配好后，可以关闭 **Permit Join (10 min)**。
+
+**使用 Zigbee2MQTT 的 USB 接收棒**　展开烧录页 T1 卡片的「使用步骤（含进阶 USB 棒版）」，烧录 USB 棒固件，然后用数据线把 C5 插到运行 Zigbee2MQTT 的主机上。在 Zigbee2MQTT 中选择 C5 的串口，适配器类型设置为 `zboss`。启动 Zigbee2MQTT 后，在它的网页点 **允许入网（Permit join）**，再让 Zigbee 子设备进入配对模式。[Zigbee2MQTT 的 ZBOSS 适配器说明](https://www.zigbee2mqtt.io/guide/adapters/zboss.html)
+
+### T2 USB Thread 接收棒
+
+**准备**　确认 C5 板载黑色贴片天线已扣紧，使用能运行应用（部分版本称「加载项」）的 HA 主机，保持路由器局域网 IPv6 开启，并准备一台明确标有 **Matter over Thread** 的设备进行扫码测试。
+
+1. **刷入 T2 并插到 HA 主机**。在网页烧录器找到 **T2 · USB Thread 边界接收棒** 点击安装固件（换用途建议勾选 **Erase device**）。烧录完成且板子黄色小灯稳定常亮后关闭弹窗（T2 走有线 USB，无需配 Wi-Fi），从电脑拔下并直接插到 HA 主机的 USB 口。HA 运行在虚拟机里时，先把这块 `Espressif USB JTAG/serial debug unit` 串口直通分配给该虚拟机。
+2. **安装并启动 `Matter Server` 与 `OpenThread Border Router`**。
+   - 在 HA 打开 **设置 → 应用 → 应用商店（App store）**（部分版本称「加载项商店」），搜索并安装 **`Matter Server`**。安装完成后进入 **信息（Info）** 页点 **启动（Start）** 并开启 **开机自启（Start on boot）**，确认页面显示绿色 `Running`。
+
+     ![在 Home Assistant 应用商店搜索并安装 Matter Server](assets/ha-appstore-matter-server.png)
+
+     ![Matter Server 启动并运行状态](assets/ha-matter-server-running.png)
+
+   - 回到 **应用商店（App store）** 搜索并安装 **`OpenThread Border Router`**。
+
+     ![在 Home Assistant 应用商店搜索并安装 OpenThread Border Router](assets/ha-appstore-otbr.png)
+
+   - 打开 `OpenThread Border Router` 顶部的 **配置（Configuration）** 页（`Options`）：
+     - **Device**：选择 C5 对应的 `usb-Espressif_USB_JTAG_serial_debug_unit_...-if00`（或 `/dev/ttyACM0`）串口
+     - **Baudrate**：选择 `460800`
+     - **Hardware flow control**：保持关闭
+     - 其余选项保持默认，点击 **保存（Save）**，切回 **信息（Info）** 页点击 **启动（Start）**，并在 **日志（Log）** 页确认启动无串口通信报错。[HA 的 Thread 接收棒配置说明](https://www.home-assistant.io/integrations/thread/#adding-a-third-party-thread-adapter-to-home-assistant)
+
+     ![OpenThread Border Router 配置页参数参考](assets/ha-otbr-configuration.png)
+
+     正常启动日志参考（看到 `Successfully sent discovery information to Home Assistant.`、`Role detached -> leader` 与 `Backbone Router becomes Primary!` 即表示就绪）：
+
+     ```text
+     INFO: Starting otbr-agent...
+     [NOTE]-AGENT---: Thread version: 1.4.0
+     [NOTE]-AGENT---: Thread interface: wpan0
+     [NOTE]-AGENT---: Radio URL: spinel+hdlc+uart:///dev/serial/by-id/usb-Espressif_USB_JTAG_serial_debug_unit_<MAC>-if00?uart-baudrate=460800&uart-init-deassert
+     s6-rc: info: service otbr-agent successfully started
+     INFO: Successfully sent discovery information to Home Assistant.
+     [N] Mle-----------: Role detached -> leader
+     [NOTE]-BBA-----: BackboneAgent: Backbone Router becomes Primary!
+     ```
+
+3. **核对首选 Thread 网络并在手机同步凭据**。
+   - **核对自动生成的 Thread 网络**：等待约 20–30 秒后打开 HA 的 **设置 → 设备与服务**，在下方 **已配置（Configured）** 区域确认 **`OpenThread Border Router`**、**`Thread`** 与 **`Matter`** 三个集成已自动就绪。点开 **`Thread` → `配置`（Configure）**（部分版本入口为 **设置 → 连接 → Thread**），核对默认创建好的 Thread 网络（如 `ha-thread-xxxx`）处于最上方的 **首选网络（Preferred network）**（如位于下方「其他网络」，点右侧 **设为首选网络** 即可）。
+   - **手机连入同一路由器 Wi-Fi 并同步凭据**：在手机安装并登录 **Home Assistant Companion App**（iOS 需 16 及以上），先确认**手机连接的是和 HA 主机同一台路由器的主 Wi-Fi**（同一局域网网段，使用普通主网络并保持局域网流量直连，以便手机收到局域网内的 Thread 边界路由器广播）。随后在手机 App 完成凭据同步：
+     - **Android**：在手机 Home Assistant App 打开 **设置 → 伴侣应用（Companion app） → 故障排除（Troubleshooting） → 同步 Thread 凭据（Sync Thread credentials）**，等待弹出凭据已同步提示。
+     - **iPhone**：用管理员账号在手机 Home Assistant App 打开 Thread 页面，从首选网络卡片选择 **发送凭据到手机**。[HA 的 Thread 凭据同步说明](https://www.home-assistant.io/integrations/thread/)
+4. **在手机 App 打开 Matter 标签扫码绑定设备**。给 Matter over Thread 设备通电并进入配对模式（之前配过其他控制器的设备先按说明书恢复出厂）。在 **手机端 Home Assistant App** 打开 **Matter** 页面（**设置 → 设备与服务 → Matter**，或 **设置 → 连接 → Matter**），点击右上角 **Add device（添加设备）**；在弹窗询问设备是否已添加到其他控制器时，新设备或已重置设备选择 **No. It's new.（否，它是新设备）**，随后扫描设备的 Matter 二维码或输入配对码完成绑定（在电脑浏览器点此入口时会提示改用手机端 App 操作）。等待约 20–60 秒绑定完成后，打开 HA 设备卡片，用开关、调光或读数变化验证。[HA 的 Matter 配对说明](https://www.home-assistant.io/integrations/matter/#adding-a-matter-device-to-home-assistant)
+
+   | 1. 扫描 Matter 二维码 | 2. 加入 Thread 网络 | 3. 绑定完成 |
+   | :---: | :---: | :---: |
+   | ![扫描 Matter 二维码](assets/ha-matter-mobile-scan.jpg) | ![正在检查与 Thread 网络的连接性](assets/ha-matter-mobile-connecting.jpg) | ![设备已连接](assets/ha-matter-mobile-connected.jpg) |
+
+   ![绑定完成后的 Home Assistant Matter 灯具设备控制页](assets/ha-matter-light-device.png)
+
+### T3 蓝牙传感器与房间定位
+
+1. **接入 C5**。烧录 T3 后连接 Wi-Fi，在 HA 添加 `XIAO C5 5G BLE Proxy`。多房间使用时，每个房间放一块并按房间命名。
+2. **接入蓝牙传感器**。把支持**未加密 BTHome 广播**的传感器放到 T3 附近，等待下一次广播。打开 T3 设备页，查看 **Discovered BTHome Sensors** 和该传感器的温度、湿度、电量等实体。哪些读数会出现，取决于传感器实际广播的字段。这类传感器靠广播接入。
+3. **配置房间定位**。在 T3 设备页点 **访问（Visit）**，找到 **Tracked Devices (Room Presence)**。左边填同一个便于记忆的名称，如 `phone`，右边填随身设备的固定蓝牙 MAC、iBeacon UUID，或 iPhone / Apple Watch 的 32 个十六进制字符身份密钥（IRK）。安卓测试时，可在 HA 伴侣应用的 **管理传感器 → BLE Transmitter** 打开发射并复制 UUID。每个房间的 T3 用相同的名称和设备标识，点击 **Save Tracked Devices** 后板子会重启。
+4. **验证定位**。带着被跟踪设备到不同房间，比较各台 T3 的 **Tracked phone RSSI**。数值越接近零，表示这台 T3 收到的信号越强。某台 T3 一段时间收不到广播时会显示 `-100 dBm`。要用房间结果触发自动化，可参考[房间位置传感器模板](home-assistant/room_presence_template.yaml)和[房间联动蓝图](home-assistant/blueprint_room_follow.yaml)，将模板里的实体填写为各房间的实际实体 ID。
+
+### T4 无线 Thread 边界路由器
+
+**准备**　C5 与 HA 使用可互通的家庭局域网，并保持局域网 IPv6 可用。要让 T4 加入现有 Thread 网络，需要该网络的 **Active Dataset TLV**，也就是完整的 Thread 入网凭据。初次搭建且需要从 HA 管理配对凭据时，可先按 [T2](#t2-usb-thread-接收棒) 建立家庭 Thread 网络。
+
+1. **接入 C5**。烧录 T4 后连接家庭 Wi-Fi，在 HA 添加 `XIAO C5 5G Thread Border Router`，打开设备卡片。
+2. **取得现有网络凭据**。在 HA 的 **设置 → 连接 → Thread** 找到要加入的网络，打开 **网络信息**，复制完整的 **Active Dataset TLV**。如果凭据由另一台边界路由器管理，先从能读取该网络凭据的管理端取得。只有网络名称时，先用 HA 手机 App 导入已有凭据再检查网络信息。[HA 的 Thread 网络与凭据说明](https://www.home-assistant.io/integrations/thread/#understanding-the-thread-configuration-page)
+3. **写入 T4**。打开 T4 卡片的 **访问（Visit）**，找到 **Join Existing HA Thread Network (TLV)**，粘贴凭据，点击 **Apply Thread Dataset TLV**。
+4. **确认并网与配对**。回到 T4 设备页，对照 **Thread Network Name** 和 **Thread Channel** 是否与目标网络一致，等 **Thread Role** 变为 `router` 或 `leader`。随后用已同步该网络凭据的 HA 手机 App 按 [T2 的扫码步骤](#t2-usb-thread-接收棒) 添加 Matter over Thread 设备。
+
+首次上电且板上没有保存的 Thread 凭据时，T4 会建立 `XIAO-C5-Thread`。要用手机为这张网络配对 Matter 设备，手机也需要这张网络的凭据。加入 HA 已能管理凭据的家庭网络后，可以沿用该网络的手机配对流程。
+
+### T5 无线接收桥与配套按钮
+
+**准备**　两块 C5，一块接收，一块当按钮。
+
+1. **设置接收桥**。在 T5 主卡片烧录接收桥，配置 **5 GHz Wi-Fi**，在 HA 添加 `XIAO C5 5G ESP-NOW Bridge` 并保持供电。
+2. **设置按钮**。给第二块 C5 烧录 T5 卡片折叠栏里的 **刷入配套无线按钮（第 2 块）**，完成后供电。按下它的板载 **BOOT** 键时，按钮会自动寻找接收桥。按钮一侧无需填写 Wi-Fi 密码。
+3. **确认收到了动作**。在 HA 的 T5 设备页查看 **Last Button Action**。单击显示 `single_press`，快速按两下显示 `double_press`，按住约 1 秒后松手可测试 `long_press`。状态约 1 秒后回到 `idle`。如果没看清变化，可用 **ESP-NOW Packets Received** 的计数确认收到报文。按钮黄灯连闪三下时，把两块板放近，确认接收桥已连到 5 GHz 后再试。
+4. **创建自动化**。打开 **设置 → 自动化与场景**，新建自动化，选择 **Last Button Action** 的状态触发器。将「变为」设为 `single_press`，动作选择要控制的灯。双击和长按可分别绑定其他动作。
+
+### T6 Zigbee 中继
+
+**准备**　已有一台 Zigbee 网关，如 T1、Zigbee2MQTT 或 ZHA。
+
+1. **开放现有网络入网**。T1 打开 **Permit Join (10 min)**，Zigbee2MQTT 点 **允许入网（Permit join）**，ZHA 进入 **Zigbee Home Automation → 添加设备**。
+2. **给中继供电**。烧录 T6 后，先在网关附近接到 USB 电源。黄灯闪烁时正在尝试入网，常亮后可移到网关与目标房间之间的插座，保持供电。
+3. **验证远端设备**。把按钮或传感器放到平时要用的位置，连做几次动作，检查 HA 是否每次收到。在 T1 上看 **Paired Zigbee Devices** 和 **Last Zigbee Event** 确认入网和事件到达。要评估中继有没有改善覆盖，可保持按钮和网关的位置不变，对比中继通电前后的上报情况。使用 Zigbee2MQTT 或 ZHA 时，还可以在网络拓扑中查找 `XIAO-C5-ZB-Repeater`，检查显示的连接关系。
+4. **换网配对**。通电后长按 T6 的 **BOOT** 键约 5 秒，看到黄灯重新闪烁后，在目标 Zigbee 网关开放入网。
+
+### T7 Thread 中继
+
+**准备**　已有运行中的 Thread 网络，并能取得该网络的 **Active Dataset TLV**。
+
+1. **烧录后保持 USB 连接**。在烧录页安装 T7 固件，关闭烧录弹窗，C5 继续接在电脑上。
+2. **复制家庭 Thread 凭据**。在 HA 的 **设置 → 连接 → Thread** 打开目标网络的 **网络信息**，复制完整的 **Active Dataset TLV**。如果 HA 尚未导入已有网络的凭据，先按[凭据说明](https://www.home-assistant.io/integrations/thread/#understanding-the-thread-configuration-page)导入。
+3. **写入中继**。展开烧录页 T7 卡片的 **第 2 步 · 写入家庭 Thread 凭据**，粘贴凭据，点 **通过 USB 写入凭据**，在浏览器重新选择中继板的串口。
+4. **确认入网**。网页确认写入后，中继会重启。等黄灯从闪烁变为常亮，再把它移到走廊或目标房间与边界路由器之间的常供电位置。用 HA 控制目标 Thread 设备并查看状态是否返回。添加新的 Matter over Thread 设备时，仍用 HA 手机 App 扫描该设备的 Matter 二维码。
+
+### T8 Wi-Fi 走动检测
+
+1. **接入并摆放 C5**。烧录 T8、连接 Wi-Fi 后，在 HA 添加 `XIAO C5 Wi-Fi Wave Motion`。把 C5 放到房间另一端，让路由器到 C5 之间经过常走动的区域。
+2. **校准空房间**。让房间保持安静，在 HA 设备页等待 **Room Wave Status** 从 `calibrating` 变为 `clear`。如果一直停在校准状态，查看 **CSI Sample Rate**。采样持续偏低时，先把 C5 移到离路由器更近的位置重测。需要重新校准时，点 **Recalibrate Baseline**，并保持房间安静。
+3. **走动测试**。人在检测区域走几步，观察 **Room Wave Status** 是否变为 `moving`、**Wi-Fi Motion** 是否变为 `1`，以及 **Movement Score** 是否上升。房间恢复安静后，等状态回到 `clear`。
+4. **用于自动化**。可以用 **Wi-Fi Motion** 变为 `1` 触发开灯。需要识别长时间静坐时，可搭配 [T3 房间定位](#t3-蓝牙传感器与房间定位)，综合走动与随身设备信息。
+
+### T9 无线频谱扫描
+
+1. **接入 C5**。烧录 T9 并连接 Wi-Fi，在 HA 添加 `XIAO C5 RF Spectrum Doctor`，把板子放到要测量的位置。
+2. **查看扫描结果**。打开 T9 设备页，等待首轮扫描。**2.4 GHz Congestion** 和 **5 GHz Congestion** 是扫描得出的拥挤估计，**Nearby APs 2.4G / 5G** 是周边检测到的接入点数量。
+3. **比较位置和信道**。在不同房间重新扫描，可比较各位置的无线环境。**Recommended Zigbee Channel** 和 **Recommended Thread Channel** 是供部署参考的信道建议。调整已在使用的网络前，先确认对应网关的信道修改或迁移方式。
+4. **手动刷新**。点 **Rescan Spectrum Now** 可发起扫描。设备平时也会约每分钟刷新一次。
+
+## 常见问题
+
+
+| 现象                                                 | 检查方法                                                                                                          |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| 浏览器没有看到 C5 串口                               | 换 USB-C 数据线和电脑 USB 口，再按住**BOOT** 插线重试。                                                           |
+| 烧录后找不到 Wi-Fi 配网页                            | 连接 C5 的`Seeed-C5-...` 热点，在浏览器打开 `http://192.168.4.1`。                                                |
+| 在 HA 看到了网关，找不到刚配对的 Zigbee 按钮或传感器 | 先看 T1 的配对计数和加入记录，再到**Seeed HA Discovery → 设备** 查看子设备卡片。按钮按一次，传感器等它首次上报。 |
+| T6 黄灯持续闪烁                                      | 确认现有 Zigbee 网关已开放入网，再把中继移到网关附近配对。                                                        |
+| T7 写入凭据后黄灯持续闪烁                            | 核对是否复制了目标 Thread 网络的完整**Active Dataset TLV**，再把中继靠近边界路由器重新写入。                      |
+| 想把一块 C5 改成另一款工具                           | 把板子接回电脑，在新角色的卡片烧录。切换用途并清除旧配置时选择**Erase device**，然后按新角色的流程接入。          |
+
+开发者新增 T1 设备适配时，可参阅[中英双语开发指南](firmware/t1-zigbee-5g-gateway/AGENTS.md)。
