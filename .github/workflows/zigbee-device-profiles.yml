@@ -1,0 +1,18 @@
+name: T1 Zigbee device profiles
+
+on:
+  pull_request:
+    paths:
+      - 'xiao-c5-suite/firmware/t1-zigbee-5g-gateway/**'
+      - '.github/workflows/zigbee-device-profiles.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  host-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run Zigbee device profile tests
+        run: bash xiao-c5-suite/firmware/t1-zigbee-5g-gateway/tests/run.sh

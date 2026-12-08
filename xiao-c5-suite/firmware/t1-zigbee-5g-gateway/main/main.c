@@ -2,6 +2,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "c5_ha_idf.h"
+#include "device_profiles/device_profile.h"
 #include "esp_coexist.h"
 #include "esp_ieee802154.h"
 #include "esp_log.h"
@@ -25,19 +26,6 @@
 #define BATTERY_RETRY_US   (30000000LL)
 #define BATTERY_REFRESH_US (3600000000LL)
 #define NVS_NS             "zb_gw"
-#define SONOFF_BUTTON      "SNZB-01P"
-
-// Bitmask of capabilities discovered on a joined Zigbee device.
-#define CAP_ONOFF          (1U << 0)
-#define CAP_TEMP           (1U << 1)
-#define CAP_HUM            (1U << 2)
-#define CAP_PRESS          (1U << 3)
-#define CAP_ILLUM          (1U << 4)
-#define CAP_OCC            (1U << 5)
-#define CAP_IAS            (1U << 6)
-#define CAP_BATT           (1U << 7)
-#define CAP_ACTION         (1U << 8)
-#define CAP_BATT_VOLTAGE   (1U << 9)
 
 typedef struct {
     bool used;
@@ -48,8 +36,11 @@ typedef struct {
     uint16_t caps;
     char model[24];
     char manufacturer[24];
+    const zigbee_device_profile_t *profile;
     uint8_t battery_endpoint;
+    uint8_t pending_switch_endpoint;
     int64_t last_battery_read_us;
+    int64_t last_profile_read_us;
     bool battery_received;
     int64_t last_join_us;
     uint8_t discovery_attempts;
@@ -57,10 +48,13 @@ typedef struct {
     uint8_t action_endpoint;
     bool action_binding;
     bool action_bound;
+    bool action_received;
     unsigned action_sequence;
     unsigned single_count;
     unsigned double_count;
+    unsigned triple_count;
     unsigned long_count;
+    button_frame_cache_t button_frames;
     int idx_sw;
     int idx_temp;
     int idx_hum;
@@ -131,8 +125,8 @@ static void on_zb_switch_cmd(const char *id, bool state, void *ctx)
 {
     (void)id;
     int slot = (int)(intptr_t)ctx;
-    if (!s_zb_ready || slot < 0 || slot >= MAX_ZB_DEVICES ||
-        !s_devs[slot].used || s_devs[slot].short_addr >= 0xFFF8) {
+    if (!s_zb_ready || slot < 0 || slot >= MAX_ZB_DEVICES || !s_devs[slot].used ||
+        !(s_devs[slot].caps & CAP_ONOFF) || s_devs[slot].short_addr >= 0xFFF8) {
         if (slot >= 0 && slot < MAX_ZB_DEVICES && s_devs[slot].idx_sw >= 0) {
             c5_ha_set_switch_state(s_devs[slot].idx_sw, false);
         }
@@ -167,8 +161,10 @@ static void publish_subdevice(const zb_dev_t *d)
         snprintf(id + 2 * i, 3, "%02X", d->ieee[sizeof(d->ieee) - 1 - i]);
     }
     snprintf(prefix, sizeof(prefix), "zb_%04X_", d->entity_tag);
-    const char *manufacturer = strcmp(d->model, SONOFF_BUTTON) == 0 ? "SONOFF" : d->manufacturer;
-    if (d->model[0] && manufacturer[0]) {
+    const char *manufacturer = d->profile->display_manufacturer ? d->profile->display_manufacturer : d->manufacturer;
+    if (d->profile->display_name) {
+        snprintf(name, sizeof(name), "%s", d->profile->display_name);
+    } else if (d->model[0] && manufacturer[0]) {
         snprintf(name, sizeof(name), "%s %s", manufacturer, d->model);
     } else if (d->model[0]) {
         snprintf(name, sizeof(name), "%s", d->model);
@@ -181,6 +177,7 @@ static void publish_subdevice(const zb_dev_t *d)
 static void ensure_cap_entity(int slot, uint16_t cap)
 {
     zb_dev_t *d = &s_devs[slot];
+    cap = zigbee_device_capabilities(d->profile, d->endpoint, d->caps | cap);
     publish_subdevice(d);
     char tag[8], id[36], nm[44];
     snprintf(tag, sizeof(tag), "%04X", d->entity_tag);
@@ -232,12 +229,12 @@ static void ensure_cap_entity(int slot, uint16_t cap)
     }
     if ((cap & CAP_ACTION) && d->idx_act < 0) {
         snprintf(id, sizeof(id), "zb_%s_action", tag);
-        const char *label = strcmp(d->model, SONOFF_BUTTON) == 0 ? SONOFF_BUTTON : "ZB";
+        const char *label = d->profile->action_label ? d->profile->action_label : "ZB";
         snprintf(nm, sizeof(nm), "%s %s Action", label, tag);
         d->idx_act = c5_ha_add_text_sensor(id, nm, "mdi:gesture-tap-button");
     }
-    if ((d->caps & cap) != cap) {
-        d->caps |= cap;
+    if (d->caps != cap) {
+        d->caps = cap;
         save_devices_nvs();
     }
 }
@@ -301,6 +298,7 @@ static int find_or_alloc_dev(uint16_t short_addr, const esp_zb_ieee_addr_t ieee)
             s_devs[i].short_addr = short_addr;
             s_devs[i].entity_tag = tag;
             s_devs[i].endpoint = 1;
+            s_devs[i].profile = zigbee_device_profile("", "");
             if (ieee) memcpy(s_devs[i].ieee, ieee, sizeof(esp_zb_ieee_addr_t));
             s_devs[i].idx_sw = s_devs[i].idx_temp = s_devs[i].idx_hum = -1;
             s_devs[i].idx_press = s_devs[i].idx_illum = s_devs[i].idx_occ = -1;
@@ -333,8 +331,9 @@ static void restore_device(const zb_dev_store_t *stored, uint16_t tag,
     d->battery_endpoint = battery_endpoint;
     snprintf(d->model, sizeof(d->model), "%.*s", (int)sizeof(stored->model) - 1, stored->model);
     snprintf(d->manufacturer, sizeof(d->manufacturer), "%.*s", (int)sizeof(d->manufacturer) - 1, manufacturer);
-    d->caps = stored->caps;
-    if (strcmp(d->model, SONOFF_BUTTON) == 0) d->caps |= CAP_ACTION;
+    d->profile = zigbee_device_profile(d->model, d->manufacturer);
+    d->caps = zigbee_device_capabilities(d->profile, d->endpoint, stored->caps);
+    if (d->profile->battery_endpoint) d->battery_endpoint = d->profile->battery_endpoint;
     publish_subdevice(d);
     if (d->caps) ensure_cap_entity(slot, d->caps);
 }
@@ -386,10 +385,12 @@ static void bind_cluster_to_gw(const zb_dev_t *d, uint16_t cluster_id)
 static void update_button_ready(int slot)
 {
     zb_dev_t *d = &s_devs[slot];
-    if (strcmp(d->model, SONOFF_BUTTON) != 0 || !d->action_bound) return;
+    const zigbee_device_profile_t *profile = d->profile;
+    if (!(d->caps & CAP_ACTION) || !profile->decode_command) return;
+    if (!d->action_received && (!profile->action_binding_cluster || !d->action_bound)) return;
     d->discovery_complete = true;
     char ev[64];
-    snprintf(ev, sizeof(ev), "0x%04X: " SONOFF_BUTTON " actions ready", d->short_addr);
+    snprintf(ev, sizeof(ev), "0x%04X: %.23s actions ready", d->short_addr, d->model);
     c5_ha_set_sensor_text(s_idx_last, ev, NULL);
 }
 
@@ -399,6 +400,7 @@ static void on_button_bound(esp_zb_zdp_status_t status, void *ctx)
     zb_dev_t *d = &s_devs[slot];
     d->action_binding = false;
     if (status == ESP_ZB_ZDP_STATUS_SUCCESS) {
+        if (d->profile->action_endpoint && d->action_endpoint != d->profile->action_endpoint) return;
         d->action_bound = true;
         ESP_LOGI(TAG, "Button 0x%04X bound", d->short_addr);
         update_button_ready(slot);
@@ -407,15 +409,15 @@ static void on_button_bound(esp_zb_zdp_status_t status, void *ctx)
     }
 }
 
-static void bind_button_actions(int slot, uint8_t endpoint)
+static void bind_button_actions(int slot, uint8_t endpoint, uint16_t cluster)
 {
     zb_dev_t *d = &s_devs[slot];
-    if (d->action_binding || d->action_bound || d->short_addr >= 0xFFF8 ||
+    if (d->action_binding || d->action_bound || d->action_received || d->short_addr >= 0xFFF8 ||
         !has_ieee_address(d->ieee)) return;
+    if (d->profile->action_endpoint) endpoint = d->profile->action_endpoint;
     d->action_endpoint = endpoint;
     d->action_binding = true;
-    request_cluster_binding(d, endpoint, ESP_ZB_ZCL_CLUSTER_ID_ON_OFF,
-                            on_button_bound, (void *)(intptr_t)slot);
+    request_cluster_binding(d, endpoint, cluster, on_button_bound, (void *)(intptr_t)slot);
 }
 
 static void write_ias_cie_address(const zb_dev_t *d)
@@ -464,6 +466,28 @@ static void read_basic_model(const zb_dev_t *d)
     read_attributes(d, d->endpoint, ESP_ZB_ZCL_CLUSTER_ID_BASIC, attrs, 2);
 }
 
+static void configure_device_profile(zb_dev_t *d)
+{
+    const zigbee_device_read_t *read = &d->profile->commissioning_read;
+    if (!read->count || d->action_received || d->short_addr >= 0xFFF8) return;
+    const int64_t now = esp_timer_get_time();
+    if (d->last_profile_read_us && now - d->last_profile_read_us < DISCOVERY_RETRY_MS * 1000LL) return;
+
+    d->last_profile_read_us = now;
+    read_attributes(d, read->endpoint ? read->endpoint : d->endpoint, read->cluster, read->attributes, read->count);
+}
+
+static void finish_pending_switch(int slot)
+{
+    zb_dev_t *d = &s_devs[slot];
+    const uint8_t endpoint = d->pending_switch_endpoint;
+    d->pending_switch_endpoint = 0;
+    if (endpoint && !(d->profile->suppressed_capabilities & CAP_ONOFF)) {
+        request_cluster_binding(d, endpoint, ESP_ZB_ZCL_CLUSTER_ID_ON_OFF, NULL, NULL);
+        ensure_cap_entity(slot, CAP_ONOFF);
+    }
+}
+
 static void request_battery_read(zb_dev_t *d)
 {
     if (!(d->caps & CAP_BATT) || d->short_addr >= 0xFFF8) return;
@@ -493,7 +517,9 @@ static void simple_desc_cb(esp_zb_zdp_status_t status, esp_zb_af_simple_desc_1_1
     int out_end = desc->app_input_cluster_count + desc->app_output_cluster_count;
     for (int i = desc->app_input_cluster_count; i < out_end; ++i) {
         if (desc->app_cluster_list[i] == ESP_ZB_ZCL_CLUSTER_ID_ON_OFF) {
-            bind_button_actions(slot, desc->endpoint);
+            if (!(d->profile->suppressed_capabilities & CAP_ONOFF) || d->profile->action_binding_cluster) {
+                bind_button_actions(slot, desc->endpoint, ESP_ZB_ZCL_CLUSTER_ID_ON_OFF);
+            }
             break;
         }
     }
@@ -502,8 +528,15 @@ static void simple_desc_cb(esp_zb_zdp_status_t status, esp_zb_af_simple_desc_1_1
         uint16_t cid = desc->app_cluster_list[i];
         switch (cid) {
             case ESP_ZB_ZCL_CLUSTER_ID_ON_OFF:
-                caps |= CAP_ONOFF;
-                bind_cluster_to_gw(d, cid);
+                if (d->profile->suppressed_capabilities & CAP_ONOFF) break;
+                if (desc->app_device_id == ESP_ZB_HA_ON_OFF_SWITCH_DEVICE_ID &&
+                    zigbee_device_identity_pending(d->model, d->manufacturer)) {
+                    // Scene remotes can advertise On/Off input endpoints during discovery.
+                    d->pending_switch_endpoint = desc->endpoint;
+                } else {
+                    caps |= CAP_ONOFF;
+                    bind_cluster_to_gw(d, cid);
+                }
                 break;
             case ESP_ZB_ZCL_CLUSTER_ID_TEMP_MEASUREMENT:
                 caps |= CAP_TEMP;
@@ -531,8 +564,12 @@ static void simple_desc_cb(esp_zb_zdp_status_t status, esp_zb_af_simple_desc_1_1
                 break;
             case ESP_ZB_ZCL_CLUSTER_ID_POWER_CONFIG:
                 caps |= CAP_BATT;
-                d->battery_endpoint = desc->endpoint;
-                bind_cluster_to_gw(d, cid);
+                if (d->profile->battery_endpoint) {
+                    d->battery_endpoint = d->profile->battery_endpoint;
+                } else {
+                    d->battery_endpoint = desc->endpoint;
+                    bind_cluster_to_gw(d, cid);
+                }
                 break;
             case ESP_ZB_ZCL_CLUSTER_ID_MULTI_VALUE:
                 caps |= CAP_ACTION;
@@ -570,19 +607,25 @@ static void discover_device(uint8_t slot)
     zb_dev_t *d = &s_devs[slot];
     if (d->discovery_complete) return;
     if (d->discovery_attempts >= DISCOVERY_ATTEMPTS) {
+        finish_pending_switch(slot);
         ESP_LOGW(TAG, "Device 0x%04X joined; discovery incomplete", d->short_addr);
-        if (strcmp(d->model, SONOFF_BUTTON) == 0 && !d->action_bound) {
+        if (d->profile->action_binding_cluster && !d->action_bound) {
             char ev[72];
-            snprintf(ev, sizeof(ev), "0x%04X: " SONOFF_BUTTON " joined; action binding unconfirmed", d->short_addr);
+            snprintf(ev, sizeof(ev), "0x%04X: %.23s joined; action binding unconfirmed", d->short_addr, d->model);
             c5_ha_set_sensor_text(s_idx_last, ev, NULL);
         }
         return;
     }
     d->discovery_attempts++;
     d->action_binding = false;
-    if (strcmp(d->model, SONOFF_BUTTON) == 0) {
+    if (d->profile->commissioning_read.count) {
+        configure_device_profile(d);
+        request_battery_read(d);
+    }
+    if (d->profile->action_binding_cluster) {
         // A returning battery button can sleep before it replies to another model read.
-        bind_button_actions(slot, d->action_endpoint ? d->action_endpoint : d->endpoint);
+        bind_button_actions(slot, d->action_endpoint ? d->action_endpoint : d->endpoint,
+                            d->profile->action_binding_cluster);
     }
     esp_zb_zdo_active_ep_req_param_t req = {.addr_of_interest = d->short_addr};
     esp_zb_zdo_active_ep_req(&req, active_ep_cb, (void *)(intptr_t)slot);
@@ -604,6 +647,9 @@ static void on_device_joined(uint16_t short_addr, const esp_zb_ieee_addr_t ieee)
     if (d->last_join_us && now - d->last_join_us < 2000000LL) return;
     d->last_join_us = now;
     d->last_battery_read_us = 0;
+    d->last_profile_read_us = 0;
+    d->pending_switch_endpoint = 0;
+    memset(&d->button_frames, 0, sizeof(d->button_frames));
     publish_subdevice(d);
     c5_ha_set_sensor_float(s_idx_cnt, (float)count_paired_devs());
     char ev[64];
@@ -616,63 +662,85 @@ static void on_device_joined(uint16_t short_addr, const esp_zb_ieee_addr_t ieee)
     d->discovery_attempts = 0;
     d->discovery_complete = false;
     d->action_bound = false;
+    d->action_received = false;
     discover_device((uint8_t)slot);
     request_battery_read(d);
 }
 
-static void recover_restored_buttons(void)
+static void recover_restored_device_profiles(void)
 {
     for (int i = 0; i < MAX_ZB_DEVICES; ++i) {
         zb_dev_t *d = &s_devs[i];
-        if (!d->used || d->short_addr >= 0xFFF8 || strcmp(d->model, SONOFF_BUTTON) != 0) continue;
+        if (!d->used || d->short_addr >= 0xFFF8 ||
+            (!d->profile->action_binding_cluster && !d->profile->commissioning_read.count &&
+             !(d->model[0] && zigbee_device_identity_pending(d->model, d->manufacturer)))) continue;
         discover_device((uint8_t)i);
         request_battery_read(d);
     }
 }
 
-// Parse Aqara / Xiaomi LUMI proprietary attribute 0xFF01 TLV payloads.
-static void parse_lumi_tlv(int slot, const uint8_t *buf, size_t len)
+static void refresh_device_profile(int slot)
 {
-    size_t pos = 0;
-    while (pos + 2 < len) {
-        uint8_t tag = buf[pos++];
-        uint8_t type = buf[pos++];
-        if (type == 0x21 && pos + 2 <= len) { // uint16
-            uint16_t v = (uint16_t)(buf[pos] | (buf[pos + 1] << 8));
-            pos += 2;
-            if (tag == 0x01 && v >= 2000 && v <= 3400) { // Battery mV -> %
-                float pct = fminf(100.0f, fmaxf(0.0f, ((float)v - 2700.0f) / 3.5f));
-                ensure_cap_entity(slot, CAP_BATT);
-                c5_ha_set_sensor_float(s_devs[slot].idx_batt, pct);
-            } else if (tag == 0x65) {
-                ensure_cap_entity(slot, CAP_HUM);
-                c5_ha_set_sensor_float(s_devs[slot].idx_hum, (float)v * 0.01f);
-            }
-        } else if (type == 0x29 && pos + 2 <= len) { // int16
-            int16_t v = (int16_t)(buf[pos] | (buf[pos + 1] << 8));
-            pos += 2;
-            if (tag == 0x64) {
-                ensure_cap_entity(slot, CAP_TEMP);
-                c5_ha_set_sensor_float(s_devs[slot].idx_temp, (float)v * 0.01f);
-            }
-        } else if (type == 0x2B && pos + 4 <= len) { // int32
-            int32_t v = (int32_t)(buf[pos] | (buf[pos + 1] << 8) | (buf[pos + 2] << 16) | (buf[pos + 3] << 24));
-            pos += 4;
-            if (tag == 0x66) {
-                ensure_cap_entity(slot, CAP_PRESS);
-                c5_ha_set_sensor_float(s_devs[slot].idx_press, (float)v / 100.0f);
-            }
-        } else if (type == 0x10 || type == 0x20 || type == 0x28) {
-            pos += 1;
-        } else if (type == 0x23) {
-            pos += 4;
-        } else {
-            break;
+    zb_dev_t *d = &s_devs[slot];
+    const zigbee_device_profile_t *profile = zigbee_device_profile(d->model, d->manufacturer);
+    if (d->profile != profile) {
+        d->profile = profile;
+        d->last_profile_read_us = 0;
+        d->discovery_complete = false;
+        d->action_received = false;
+        if (profile->action_endpoint && d->action_endpoint != profile->action_endpoint) d->action_bound = false;
+    }
+    if (profile->battery_endpoint) d->battery_endpoint = profile->battery_endpoint;
+    ensure_cap_entity(slot, 0);
+    if (zigbee_device_identity_pending(d->model, d->manufacturer)) return;
+
+    finish_pending_switch(slot);
+    if (profile->action_binding_cluster) {
+        bind_button_actions(slot, d->action_endpoint ? d->action_endpoint : d->endpoint,
+                            profile->action_binding_cluster);
+    }
+    if (profile->commissioning_read.count) {
+        configure_device_profile(d);
+        request_battery_read(d);
+    }
+    if ((d->caps & CAP_ACTION) && profile->decode_command) {
+        update_button_ready(slot);
+    } else if (d->model[0]) {
+        d->discovery_complete = true;
+    }
+}
+
+static void publish_device_values(int slot, const zigbee_device_values_t *values)
+{
+    zb_dev_t *d = &s_devs[slot];
+    if (!values->capabilities) return;
+    ensure_cap_entity(slot, values->capabilities);
+    if ((values->capabilities & CAP_ONOFF) && (d->caps & CAP_ONOFF)) {
+        c5_ha_set_switch_state(d->idx_sw, values->on);
+    }
+    const struct {
+        uint16_t capability;
+        int index;
+        float value;
+    } sensors[] = {
+        {CAP_TEMP, d->idx_temp, values->temperature},
+        {CAP_HUM, d->idx_hum, values->humidity},
+        {CAP_PRESS, d->idx_press, values->pressure},
+        {CAP_ILLUM, d->idx_illum, values->illuminance},
+        {CAP_OCC, d->idx_occ, values->occupancy},
+        {CAP_IAS, d->idx_ias, values->contact},
+        {CAP_BATT, d->idx_batt, values->battery},
+        {CAP_BATT_VOLTAGE, d->idx_batt_voltage, values->battery_voltage},
+    };
+    for (size_t i = 0; i < sizeof(sensors) / sizeof(sensors[0]); ++i) {
+        if ((values->capabilities & d->caps) & sensors[i].capability) {
+            c5_ha_set_sensor_float(sensors[i].index, sensors[i].value);
         }
     }
 }
 
-static void handle_attr_value(int slot, uint16_t cluster, uint16_t attr_id, uint8_t type, const void *val, uint16_t sz)
+static void handle_attr_value(int slot, uint8_t endpoint, uint16_t cluster, uint16_t attr_id, uint8_t type,
+                              const void *val, uint16_t sz)
 {
     if (!val || slot < 0 || slot >= MAX_ZB_DEVICES) return;
     zb_dev_t *d = &s_devs[slot];
@@ -684,33 +752,43 @@ static void handle_attr_value(int slot, uint16_t cluster, uint16_t attr_id, uint
         if (slen >= sizeof(d->model)) slen = sizeof(d->model) - 1;
         memcpy(d->model, p + 1, slen);
         d->model[slen] = '\0';
-        publish_subdevice(d);
-        save_devices_nvs();
         char ev[64];
         snprintf(ev, sizeof(ev), "0x%04X: %.22s", d->short_addr, d->model);
         c5_ha_set_sensor_text(s_idx_last, ev, NULL);
-        if (strcmp(d->model, SONOFF_BUTTON) == 0) {
-            ensure_cap_entity(slot, CAP_ACTION);
-            bind_button_actions(slot, d->action_endpoint ? d->action_endpoint : d->endpoint);
-            update_button_ready(slot);
-        } else {
-            d->discovery_complete = true;
-        }
-    } else if (cluster == ESP_ZB_ZCL_CLUSTER_ID_BASIC && attr_id == ESP_ZB_ZCL_ATTR_BASIC_MANUFACTURER_NAME_ID && sz > 1) {
+        refresh_device_profile(slot);
+        save_devices_nvs();
+        return;
+    }
+    if (cluster == ESP_ZB_ZCL_CLUSTER_ID_BASIC && attr_id == ESP_ZB_ZCL_ATTR_BASIC_MANUFACTURER_NAME_ID && sz > 1) {
         const uint8_t *p = (const uint8_t *)val;
         if (!p[0] || p[0] > sz - 1) return;
         int len = p[0] < sizeof(d->manufacturer) ? p[0] : sizeof(d->manufacturer) - 1;
         if (strlen(d->manufacturer) != (size_t)len || memcmp(d->manufacturer, p + 1, len) != 0) {
             memcpy(d->manufacturer, p + 1, len);
             d->manufacturer[len] = '\0';
-            publish_subdevice(d);
+            refresh_device_profile(slot);
             save_devices_nvs();
         }
-    } else if (cluster == ESP_ZB_ZCL_CLUSTER_ID_BASIC && attr_id == 0xFF01 && sz > 2) {
-        const uint8_t *p = (const uint8_t *)val;
-        uint8_t blen = p[0];
-        if ((size_t)blen + 1 <= sz) parse_lumi_tlv(slot, p + 1, blen);
-    } else if (cluster == ESP_ZB_ZCL_CLUSTER_ID_ON_OFF && attr_id == ESP_ZB_ZCL_ATTR_ON_OFF_ON_OFF_ID) {
+        return;
+    }
+
+    const zigbee_device_attribute_t attribute = {
+        .endpoint = endpoint,
+        .cluster = cluster,
+        .id = attr_id,
+        .type = type,
+        .data = val,
+        .size = sz,
+    };
+    zigbee_device_values_t values;
+    if (zigbee_device_decode_attribute(d->profile, &attribute, &values)) {
+        publish_device_values(slot, &values);
+        return;
+    }
+
+    if (cluster == ESP_ZB_ZCL_CLUSTER_ID_ON_OFF && attr_id == ESP_ZB_ZCL_ATTR_ON_OFF_ON_OFF_ID) {
+        if ((d->profile->suppressed_capabilities & CAP_ONOFF) ||
+            (d->pending_switch_endpoint && zigbee_device_identity_pending(d->model, d->manufacturer))) return;
         bool on = (*(const uint8_t *)val) != 0;
         ensure_cap_entity(slot, CAP_ONOFF);
         c5_ha_set_switch_state(d->idx_sw, on);
@@ -755,8 +833,9 @@ static void handle_attr_value(int slot, uint16_t cluster, uint16_t attr_id, uint
             ensure_cap_entity(slot, CAP_BATT_VOLTAGE);
             c5_ha_set_sensor_float(d->idx_batt_voltage, (float)raw * 0.1f);
         }
-        if (strcmp(d->model, SONOFF_BUTTON) == 0) {
-            bind_button_actions(slot, d->action_endpoint ? d->action_endpoint : d->endpoint);
+        if (d->profile->bind_action_on_battery_report) {
+            bind_button_actions(slot, d->action_endpoint ? d->action_endpoint : d->endpoint,
+                                d->profile->action_binding_cluster);
         }
     } else if (cluster == ESP_ZB_ZCL_CLUSTER_ID_MULTI_VALUE && attr_id == ESP_ZB_ZCL_ATTR_MULTI_VALUE_PRESENT_VALUE_ID) {
         uint16_t v = (type == ESP_ZB_ZCL_ATTR_TYPE_U16) ? *(const uint16_t *)val : (uint16_t)(*(const uint8_t *)val);
@@ -766,6 +845,44 @@ static void handle_attr_value(int slot, uint16_t cluster, uint16_t attr_id, uint
     }
 }
 
+static void publish_button_action(int slot, button_action_t action, int link_quality)
+{
+    zb_dev_t *d = &s_devs[slot];
+    const char *name;
+    switch (action) {
+        case BUTTON_ACTION_SINGLE:
+            name = "single";
+            d->single_count++;
+            break;
+        case BUTTON_ACTION_DOUBLE:
+            name = "double";
+            d->double_count++;
+            break;
+        case BUTTON_ACTION_TRIPLE:
+            name = "triple";
+            d->triple_count++;
+            break;
+        case BUTTON_ACTION_LONG:
+            name = "long";
+            d->long_count++;
+            break;
+        case BUTTON_ACTION_NONE:
+        default:
+            return;
+    }
+    if (d->idx_act < 0) ensure_cap_entity(slot, CAP_ACTION);
+    char quality[24] = "";
+    if (link_quality >= 0) snprintf(quality, sizeof(quality), ",\"lqi\":%d", link_quality);
+    const char *phase = action == BUTTON_ACTION_LONG && d->profile->long_press_on_release
+                        ? ",\"press_phase\":\"release\"" : "";
+    char attributes[192];
+    snprintf(attributes, sizeof(attributes),
+             "{\"sequence\":%u,\"single_count\":%u,\"double_count\":%u,\"triple_count\":%u,\"long_count\":%u%s%s}",
+             ++d->action_sequence, d->single_count, d->double_count, d->triple_count, d->long_count, quality, phase);
+    c5_ha_set_sensor_text(d->idx_act, name, attributes);
+    ESP_LOGI(TAG, "Button 0x%04X: %s sequence=%u", d->short_addr, name, d->action_sequence);
+}
+
 static esp_err_t zb_action_handler(esp_zb_core_action_callback_id_t cb_id, const void *message)
 {
     if (cb_id == ESP_ZB_CORE_REPORT_ATTR_CB_ID && message) {
@@ -773,7 +890,7 @@ static esp_err_t zb_action_handler(esp_zb_core_action_callback_id_t cb_id, const
         int slot = find_or_alloc_dev(m->src_address.u.short_addr, NULL);
         if (slot >= 0) {
             s_devs[slot].endpoint = m->src_endpoint ? m->src_endpoint : 1;
-            handle_attr_value(slot, m->cluster, m->attribute.id, m->attribute.data.type,
+            handle_attr_value(slot, m->src_endpoint, m->cluster, m->attribute.id, m->attribute.data.type,
                               m->attribute.data.value, m->attribute.data.size);
             if (m->cluster != ESP_ZB_ZCL_CLUSTER_ID_POWER_CONFIG) {
                 request_battery_read(&s_devs[slot]);
@@ -784,7 +901,7 @@ static esp_err_t zb_action_handler(esp_zb_core_action_callback_id_t cb_id, const
         int slot = find_or_alloc_dev(m->info.src_address.u.short_addr, NULL);
         for (const esp_zb_zcl_read_attr_resp_variable_t *v = m->variables; v && slot >= 0; v = v->next) {
             if (v->status == ESP_ZB_ZCL_STATUS_SUCCESS) {
-                handle_attr_value(slot, m->info.cluster, v->attribute.id, v->attribute.data.type,
+                handle_attr_value(slot, m->info.src_endpoint, m->info.cluster, v->attribute.id, v->attribute.data.type,
                                   v->attribute.data.value, v->attribute.data.size);
             }
         }
@@ -793,9 +910,18 @@ static esp_err_t zb_action_handler(esp_zb_core_action_callback_id_t cb_id, const
             (const esp_zb_zcl_ias_zone_status_change_notification_message_t *)message;
         int slot = find_or_alloc_dev(m->info.src_address.u.short_addr, NULL);
         if (slot >= 0) {
+            zb_dev_t *d = &s_devs[slot];
             ensure_cap_entity(slot, CAP_IAS);
-            c5_ha_set_sensor_float(s_devs[slot].idx_ias, (m->zone_status & 0x03) ? 1.0f : 0.0f);
-            request_battery_read(&s_devs[slot]);
+            c5_ha_set_sensor_float(d->idx_ias, (m->zone_status & 0x03) ? 1.0f : 0.0f);
+            if (m->info.status == ESP_ZB_ZCL_STATUS_SUCCESS && m->info.dst_endpoint == GW_ENDPOINT) {
+                button_action_t action = zigbee_device_decode_zone_status(d->profile, m->info.src_endpoint, m->zone_status);
+                if (action != BUTTON_ACTION_NONE &&
+                    (!d->profile->deduplicate_actions ||
+                     accept_button_frame(&d->button_frames, m->info.header.tsn, action, esp_timer_get_time()))) {
+                    publish_button_action(slot, action, -1);
+                }
+            }
+            request_battery_read(d);
         }
     } else if (cb_id == ESP_ZB_CORE_CMD_IAS_ZONE_ZONE_ENROLL_REQUEST_ID && message) {
         const esp_zb_zcl_ias_zone_enroll_request_message_t *m =
@@ -812,53 +938,56 @@ static esp_err_t zb_action_handler(esp_zb_core_action_callback_id_t cb_id, const
     return ESP_OK;
 }
 
+static void send_device_reply(const esp_zb_apsde_data_ind_t *ind, zigbee_device_command_result_t *result)
+{
+    if (!result->reply_size || result->reply_size > sizeof(result->reply)) return;
+
+    esp_zb_apsde_data_req_t response = {
+        .dst_addr_mode = ESP_ZB_APS_ADDR_MODE_16_ENDP_PRESENT,
+        .dst_addr.addr_short = ind->src_short_addr,
+        .dst_endpoint = ind->src_endpoint,
+        .profile_id = ind->profile_id,
+        .cluster_id = ind->cluster_id,
+        .src_endpoint = ind->dst_endpoint,
+        .asdu = result->reply,
+        .asdu_length = result->reply_size,
+        .tx_options = ESP_ZB_APSDE_TX_OPT_ACK_TX,
+    };
+    esp_err_t err = esp_zb_aps_data_request(&response);
+    if (err != ESP_OK) ESP_LOGD(TAG, "Button response failed: %s", esp_err_to_name(err));
+}
+
 static bool on_aps_data(esp_zb_apsde_data_ind_t ind)
 {
     if (ind.status != 0 || ind.dst_endpoint != GW_ENDPOINT ||
-        ind.profile_id != ESP_ZB_AF_HA_PROFILE_ID || ind.cluster_id != ESP_ZB_ZCL_CLUSTER_ID_ON_OFF) {
+        ind.profile_id != ESP_ZB_AF_HA_PROFILE_ID) {
         return false;
     }
 
     for (int i = 0; i < MAX_ZB_DEVICES; ++i) {
         zb_dev_t *d = &s_devs[i];
-        if (!d->used || d->short_addr != ind.src_short_addr || strcmp(d->model, SONOFF_BUTTON) != 0) continue;
-
-        // Standard On/Off commands are the three-byte ZCL header with no payload.
-        if (!ind.asdu || ind.asdu_length != 3 || (ind.asdu[0] & 0x0F) != 0x01) {
-            ESP_LOGD(TAG, "Button 0x%04X On/Off frame: length=%lu lqi=%d",
-                     d->short_addr, (unsigned long)ind.asdu_length, ind.lqi);
-            break;
+        if (!d->used || d->short_addr != ind.src_short_addr) continue;
+        const zigbee_device_command_t command = {
+            .endpoint = ind.src_endpoint,
+            .cluster = ind.cluster_id,
+            .data = ind.asdu,
+            .size = ind.asdu_length,
+        };
+        zigbee_device_command_result_t result;
+        if (!zigbee_device_decode_command(d->profile, &command, &result)) return false;
+        send_device_reply(&ind, &result);
+        publish_device_values(i, &result.values);
+        if (result.action != BUTTON_ACTION_NONE &&
+            (!d->profile->deduplicate_actions ||
+             accept_button_frame(&d->button_frames, result.transaction, result.action, esp_timer_get_time()))) {
+            publish_button_action(i, result.action, ind.lqi);
+            if (!d->action_received) {
+                d->action_received = true;
+                update_button_ready(i);
+            }
+            request_battery_read(d);
         }
-
-        const char *action;
-        switch (ind.asdu[2]) {
-            case ESP_ZB_ZCL_CMD_ON_OFF_TOGGLE_ID:
-                action = "single";
-                d->single_count++;
-                break;
-            case ESP_ZB_ZCL_CMD_ON_OFF_ON_ID:
-                action = "double";
-                d->double_count++;
-                break;
-            case ESP_ZB_ZCL_CMD_ON_OFF_OFF_ID:
-                action = "long";
-                d->long_count++;
-                break;
-            default:
-                return false;
-        }
-        char attrs[144];
-        snprintf(attrs, sizeof(attrs),
-                 "{\"sequence\":%u,\"single_count\":%u,\"double_count\":%u,\"long_count\":%u,\"lqi\":%d}",
-                 ++d->action_sequence, d->single_count, d->double_count, d->long_count, ind.lqi);
-        c5_ha_set_sensor_text(d->idx_act, action, attrs);
-        if (!d->action_bound) {
-            d->action_bound = true;
-            update_button_ready(i);
-        }
-        ESP_LOGI(TAG, "Button 0x%04X: %s sequence=%u lqi=%d", d->short_addr, action, d->action_sequence, ind.lqi);
-        request_battery_read(d);
-        break;
+        return result.consume;
     }
     return false;
 }
@@ -927,7 +1056,7 @@ void esp_zb_app_signal_handler(esp_zb_app_signal_t *signal_struct)
                     s_zb_ready = true;
                     c5_ha_set_sensor_float(s_idx_ch, (float)esp_zb_get_current_channel());
                     c5_ha_set_sensor_text(s_idx_last, "Zigbee 3.0 coordinator ready", NULL);
-                    recover_restored_buttons();
+                    recover_restored_device_profiles();
                 }
             }
             break;
@@ -1020,7 +1149,7 @@ void app_main(void)
         .role_slug = "zigbee",
         .friendly_name = "XIAO C5 5G Zigbee Gateway",
         .model = "XIAO ESP32-C5",
-        .version = "1.0.5",
+        .version = "1.0.8",
         .sta_5g_only = true,
         .sta_modem_sleep = true,
     };

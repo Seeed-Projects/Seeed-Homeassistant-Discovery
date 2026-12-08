@@ -85,13 +85,13 @@ class FakeGateway:
         self.state_callbacks.append(callback)
         return lambda: self.state_callbacks.remove(callback)
 
-    def report(self, state, sequence, source_id=SOURCE) -> None:
+    def report(self, state, sequence, source_id=SOURCE, **attributes) -> None:
         for callback in self.state_callbacks:
             callback(
                 {
                     "entity_id": source_id,
                     "state": state,
-                    "attributes": {"sequence": sequence},
+                    "attributes": {"sequence": sequence, **attributes},
                 }
             )
 
@@ -137,6 +137,36 @@ class ZigbeeButtonEventTest(unittest.IsolatedAsyncioTestCase):
             ],
         )
         self.assertEqual(button.writes, 3)
+
+    async def test_device_can_report_long_press_on_release(self) -> None:
+        self.gateway.entities[SOURCE] = {"type": "sensor"}
+        await self.setup_platform()
+        button, = self.buttons
+        await button.async_added_to_hass()
+
+        self.gateway.report("long", 1, press_phase="release")
+        self.gateway.report("long", 2)
+
+        self.assertEqual(
+            button.events,
+            [
+                ("long_press_end", {"action": "long", "sequence": 1}),
+                ("long_press_start", {"action": "long", "sequence": 2}),
+            ],
+        )
+
+    async def test_triple_press_has_its_own_press_count(self) -> None:
+        self.gateway.entities[SOURCE] = {"type": "sensor"}
+        await self.setup_platform()
+        button, = self.buttons
+        await button.async_added_to_hass()
+
+        self.gateway.report("triple", 1)
+
+        self.assertEqual(
+            button.events,
+            [("multi_press", {"action": "triple", "press_count": 3, "sequence": 1})],
+        )
 
     async def test_buttons_paired_later_receive_only_their_own_reports(self) -> None:
         await self.setup_platform()
