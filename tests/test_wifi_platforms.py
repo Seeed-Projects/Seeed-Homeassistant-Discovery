@@ -93,6 +93,19 @@ class WiFiPlatformsForDeviceTest(unittest.TestCase):
             ["sensor", "switch", "event"],
         )
 
+    def test_ble_proxy_loads_device_card_controls(self) -> None:
+        entities = {
+            "ble_proxy_status": {"type": "sensor"},
+            "nearby_ble_devices": {"type": "sensor"},
+        }
+
+        self.assertEqual(
+            PLATFORMS.wifi_platforms_for_device(
+                entities, {"model": "XIAO ESP32-C5", "ble_proxy": True}
+            ),
+            ["sensor", "select", "button", "text"],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

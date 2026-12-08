@@ -14,6 +14,8 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
+from .ble_proxy import build_wifi_device_info
+from .ble_tracking import BLEProxyManager
 from .const import (
     CONF_CONNECTION_TYPE,
     CONF_DEVICE_ID,
@@ -52,6 +54,19 @@ async def async_setup_entry(
         return
 
     coordinator: SeeedHACoordinator = hass.data[DOMAIN][entry.entry_id]["coordinator"]
+    ble_manager: BLEProxyManager | None = hass.data[DOMAIN][entry.entry_id].get(
+        "ble_proxy_manager"
+    )
+    if ble_manager is not None:
+        async_add_entities(
+            [
+                SeeedBLERefreshButton(coordinator, entry, ble_manager),
+                SeeedBLETrackSelectedButton(coordinator, entry, ble_manager),
+                SeeedBLEAddManualButton(coordinator, entry, ble_manager),
+                SeeedBLERemoveTrackedButton(coordinator, entry, ble_manager),
+            ]
+        )
+
     added = False
 
     def add_if_supported() -> None:
@@ -136,6 +151,123 @@ class SeeedIRAddApplianceButton(CoordinatorEntity, ButtonEntity):
         if host := entry_data.get("host"):
             info["configuration_url"] = f"http://{host}"
         return info
+
+
+class _SeeedBLEProxyButton(CoordinatorEntity, ButtonEntity):
+    """Common base for T3 BLE proxy action buttons on the device page."""
+
+    _attr_has_entity_name = True
+
+    def __init__(
+        self,
+        coordinator: SeeedHACoordinator,
+        entry: ConfigEntry,
+        manager: BLEProxyManager,
+    ) -> None:
+        """Store coordinator, config entry, and BLE proxy manager."""
+        super().__init__(coordinator)
+        self._entry = entry
+        self._manager = manager
+
+    @property
+    def available(self) -> bool:
+        """Actions require the proxy device to be reachable."""
+        return self.coordinator.device.connected
+
+    @property
+    def device_info(self) -> DeviceInfo:
+        """Attach button to the parent T3 device card."""
+        return build_wifi_device_info(self.coordinator, self._entry)
+
+
+class SeeedBLERefreshButton(_SeeedBLEProxyButton):
+    """Refresh nearby scanned BLE devices and tracked targets."""
+
+    _attr_name = "Refresh nearby BLE"
+    _attr_icon = "mdi:bluetooth-search"
+
+    def __init__(
+        self,
+        coordinator: SeeedHACoordinator,
+        entry: ConfigEntry,
+        manager: BLEProxyManager,
+    ) -> None:
+        """Initialize the refresh nearby BLE button."""
+        super().__init__(coordinator, entry, manager)
+        device_id = entry.data.get(CONF_DEVICE_ID, "")
+        self._attr_unique_id = f"{device_id}_ble_refresh"
+
+    async def async_press(self) -> None:
+        """Fetch latest nearby devices from HA cache and T3 node."""
+        await self._manager.async_refresh(include_targets=True)
+
+
+class SeeedBLETrackSelectedButton(_SeeedBLEProxyButton):
+    """Add the currently selected nearby BLE device to tracked targets."""
+
+    _attr_name = "Track selected BLE device"
+    _attr_icon = "mdi:plus-circle"
+
+    def __init__(
+        self,
+        coordinator: SeeedHACoordinator,
+        entry: ConfigEntry,
+        manager: BLEProxyManager,
+    ) -> None:
+        """Initialize the track-selected BLE button."""
+        super().__init__(coordinator, entry, manager)
+        device_id = entry.data.get(CONF_DEVICE_ID, "")
+        self._attr_unique_id = f"{device_id}_ble_track_selected"
+
+    async def async_press(self) -> None:
+        """Persist the selected nearby device to the T3 node."""
+        await self._manager.async_track_selected()
+
+
+class SeeedBLEAddManualButton(_SeeedBLEProxyButton):
+    """Save the manually entered label and MAC / UUID / IRK target."""
+
+    _attr_entity_category = EntityCategory.CONFIG
+    _attr_name = "Add manual BLE target"
+    _attr_icon = "mdi:account-plus"
+
+    def __init__(
+        self,
+        coordinator: SeeedHACoordinator,
+        entry: ConfigEntry,
+        manager: BLEProxyManager,
+    ) -> None:
+        """Initialize the add-manual BLE button."""
+        super().__init__(coordinator, entry, manager)
+        device_id = entry.data.get(CONF_DEVICE_ID, "")
+        self._attr_unique_id = f"{device_id}_ble_add_manual"
+
+    async def async_press(self) -> None:
+        """Validate draft label + manual ID inputs and persist to the T3 node."""
+        await self._manager.async_track_manual()
+
+
+class SeeedBLERemoveTrackedButton(_SeeedBLEProxyButton):
+    """Remove the currently selected tracked BLE target."""
+
+    _attr_entity_category = EntityCategory.CONFIG
+    _attr_name = "Remove tracked BLE target"
+    _attr_icon = "mdi:delete-outline"
+
+    def __init__(
+        self,
+        coordinator: SeeedHACoordinator,
+        entry: ConfigEntry,
+        manager: BLEProxyManager,
+    ) -> None:
+        """Initialize the remove-tracked BLE button."""
+        super().__init__(coordinator, entry, manager)
+        device_id = entry.data.get(CONF_DEVICE_ID, "")
+        self._attr_unique_id = f"{device_id}_ble_remove_tracked"
+
+    async def async_press(self) -> None:
+        """Remove the selected target from the T3 node."""
+        await self._manager.async_remove_selected_target()
 
 
 class SeeedIRLearnButton(CoordinatorEntity, ButtonEntity):
@@ -227,3 +359,120 @@ class SeeedIRLearnButton(CoordinatorEntity, ButtonEntity):
         if host := entry_data.get("host"):
             info["configuration_url"] = f"http://{host}"
         return info
+
+
+class _SeeedBLEProxyButton(CoordinatorEntity, ButtonEntity):
+    """Common base for T3 BLE proxy action buttons on the device page."""
+
+    _attr_has_entity_name = True
+
+    def __init__(
+        self,
+        coordinator: SeeedHACoordinator,
+        entry: ConfigEntry,
+        manager: BLEProxyManager,
+    ) -> None:
+        """Store coordinator, config entry, and BLE proxy manager."""
+        super().__init__(coordinator)
+        self._entry = entry
+        self._manager = manager
+
+    @property
+    def available(self) -> bool:
+        """Actions require the proxy device to be reachable."""
+        return self.coordinator.device.connected
+
+    @property
+    def device_info(self) -> DeviceInfo:
+        """Attach button to the parent T3 device card."""
+        return build_wifi_device_info(self.coordinator, self._entry)
+
+
+class SeeedBLERefreshButton(_SeeedBLEProxyButton):
+    """Refresh nearby scanned BLE devices and tracked targets."""
+
+    _attr_name = "Refresh nearby BLE"
+    _attr_icon = "mdi:bluetooth-search"
+
+    def __init__(
+        self,
+        coordinator: SeeedHACoordinator,
+        entry: ConfigEntry,
+        manager: BLEProxyManager,
+    ) -> None:
+        """Initialize the refresh nearby BLE button."""
+        super().__init__(coordinator, entry, manager)
+        device_id = entry.data.get(CONF_DEVICE_ID, "")
+        self._attr_unique_id = f"{device_id}_ble_refresh"
+
+    async def async_press(self) -> None:
+        """Fetch latest nearby devices from HA cache and T3 node."""
+        await self._manager.async_refresh(include_targets=True)
+
+
+class SeeedBLETrackSelectedButton(_SeeedBLEProxyButton):
+    """Add the currently selected nearby BLE device to tracked targets."""
+
+    _attr_name = "Track selected BLE device"
+    _attr_icon = "mdi:plus-circle"
+
+    def __init__(
+        self,
+        coordinator: SeeedHACoordinator,
+        entry: ConfigEntry,
+        manager: BLEProxyManager,
+    ) -> None:
+        """Initialize the track-selected BLE button."""
+        super().__init__(coordinator, entry, manager)
+        device_id = entry.data.get(CONF_DEVICE_ID, "")
+        self._attr_unique_id = f"{device_id}_ble_track_selected"
+
+    async def async_press(self) -> None:
+        """Persist the selected nearby device to the T3 node."""
+        await self._manager.async_track_selected()
+
+
+class SeeedBLEAddManualButton(_SeeedBLEProxyButton):
+    """Save the manually entered label and MAC / UUID / IRK target."""
+
+    _attr_entity_category = EntityCategory.CONFIG
+    _attr_name = "Add manual BLE target"
+    _attr_icon = "mdi:account-plus"
+
+    def __init__(
+        self,
+        coordinator: SeeedHACoordinator,
+        entry: ConfigEntry,
+        manager: BLEProxyManager,
+    ) -> None:
+        """Initialize the add-manual BLE button."""
+        super().__init__(coordinator, entry, manager)
+        device_id = entry.data.get(CONF_DEVICE_ID, "")
+        self._attr_unique_id = f"{device_id}_ble_add_manual"
+
+    async def async_press(self) -> None:
+        """Validate draft label + manual ID inputs and persist to the T3 node."""
+        await self._manager.async_track_manual()
+
+
+class SeeedBLERemoveTrackedButton(_SeeedBLEProxyButton):
+    """Remove the currently selected tracked BLE target."""
+
+    _attr_entity_category = EntityCategory.CONFIG
+    _attr_name = "Remove tracked BLE target"
+    _attr_icon = "mdi:delete-outline"
+
+    def __init__(
+        self,
+        coordinator: SeeedHACoordinator,
+        entry: ConfigEntry,
+        manager: BLEProxyManager,
+    ) -> None:
+        """Initialize the remove-tracked BLE button."""
+        super().__init__(coordinator, entry, manager)
+        device_id = entry.data.get(CONF_DEVICE_ID, "")
+        self._attr_unique_id = f"{device_id}_ble_remove_tracked"
+
+    async def async_press(self) -> None:
+        """Remove the selected target from the T3 node."""
+        await self._manager.async_remove_selected_target()

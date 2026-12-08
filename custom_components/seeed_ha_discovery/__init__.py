@@ -162,6 +162,19 @@ async def _async_setup_wifi_entry(hass: HomeAssistant, entry: ConfigEntry) -> bo
                 host,
             )
 
+        # Create BLE proxy manager before platform setup so controls appear on the device card.
+        if device.device_info.get("ble_proxy"):
+            from .ble_proxy import normalize_proxy_source
+            from .ble_tracking import BLEProxyManager
+
+            proxy_source = normalize_proxy_source(
+                device.device_info, entry.data, entry.entry_id
+            )
+            ble_proxy_manager = BLEProxyManager(hass, entry, device, proxy_source)
+            await ble_proxy_manager.async_initialize()
+            entry_data["ble_proxy_source"] = proxy_source
+            entry_data["ble_proxy_manager"] = ble_proxy_manager
+
         # Subscription-only dashboards keep their WebSocket connection without
         # creating local Home Assistant entity platforms.
         # 纯订阅看板无需创建本机实体平台，但仍保持 WebSocket 连接。
@@ -171,13 +184,10 @@ async def _async_setup_wifi_entry(hass: HomeAssistant, entry: ConfigEntry) -> bo
             )
 
         if device.device_info.get("ble_proxy"):
-            from .ble_proxy import async_setup_ble_proxy, normalize_proxy_source
+            from .ble_proxy import async_setup_ble_proxy
 
             entry_data["ble_proxy_unsub"] = async_setup_ble_proxy(
                 hass, entry, device
-            )
-            entry_data["ble_proxy_source"] = normalize_proxy_source(
-                device.device_info, entry.data, entry.entry_id
             )
     except Exception:
         if ble_proxy_unsub := entry_data.pop("ble_proxy_unsub", None):

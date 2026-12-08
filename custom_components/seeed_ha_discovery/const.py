@@ -172,6 +172,7 @@ PLATFORMS: Final = [
     "select",
     "climate",
     "button",
+    "text",
     "event",
 ]
 

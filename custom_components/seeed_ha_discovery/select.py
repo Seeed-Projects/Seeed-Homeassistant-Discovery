@@ -13,6 +13,8 @@ from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
+from .ble_proxy import build_wifi_device_info
+from .ble_tracking import BLEProxyManager
 from .const import (
     CONF_CONNECTION_TYPE,
     CONF_DEVICE_ID,
@@ -51,6 +53,17 @@ async def async_setup_entry(
         return
 
     coordinator: SeeedHACoordinator = hass.data[DOMAIN][entry.entry_id]["coordinator"]
+    ble_manager: BLEProxyManager | None = hass.data[DOMAIN][entry.entry_id].get(
+        "ble_proxy_manager"
+    )
+    if ble_manager is not None:
+        async_add_entities(
+            [
+                SeeedBLENearbySelect(coordinator, entry, ble_manager),
+                SeeedBLETrackedSelect(coordinator, entry, ble_manager),
+            ]
+        )
+
     added = False
 
     def add_if_supported() -> None:
@@ -234,6 +247,155 @@ class SeeedIRCommandSelect(_SeeedIRSelect):
         raise HomeAssistantError("The selected command is no longer available")
 
 
+class _SeeedBLEProxySelect(CoordinatorEntity, SelectEntity):
+    """Common wiring for BLE proxy device-card dropdown selectors."""
+
+    _attr_has_entity_name = True
+    _remove_listener: CALLBACK_TYPE | None = None
+
+    def __init__(
+        self,
+        coordinator: SeeedHACoordinator,
+        entry: ConfigEntry,
+        manager: BLEProxyManager,
+    ) -> None:
+        """Store coordinator, config entry, and BLE proxy manager."""
+        super().__init__(coordinator)
+        self._entry = entry
+        self._manager = manager
+
+    async def async_added_to_hass(self) -> None:
+        """Subscribe to manager state updates."""
+        await super().async_added_to_hass()
+        self._remove_listener = self._manager.add_update_listener(
+            self._handle_manager_update
+        )
+
+    async def async_will_remove_from_hass(self) -> None:
+        """Detach manager update listener."""
+        if self._remove_listener is not None:
+            self._remove_listener()
+            self._remove_listener = None
+        await super().async_will_remove_from_hass()
+
+    @callback
+    def _handle_manager_update(self) -> None:
+        """Push latest options and selected item to HA state."""
+        self.async_write_ha_state()
+
+    @property
+    def device_info(self) -> DeviceInfo:
+        """Attach entity to the parent T3 device card."""
+        return build_wifi_device_info(self.coordinator, self._entry)
+
+
+class SeeedBLENearbySelect(_SeeedBLEProxySelect):
+    """Dropdown on the Controls card showing nearby scanned BLE devices."""
+
+    _attr_name = "Nearby BLE devices"
+    _attr_icon = "mdi:bluetooth-audio"
+
+    def __init__(
+        self,
+        coordinator: SeeedHACoordinator,
+        entry: ConfigEntry,
+        manager: BLEProxyManager,
+    ) -> None:
+        """Initialize the nearby BLE device selector."""
+        super().__init__(coordinator, entry, manager)
+        device_id = entry.data.get(CONF_DEVICE_ID, "")
+        self._attr_unique_id = f"{device_id}_ble_nearby_select"
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        """Keep dropdown options fresh when coordinator receives proxy updates."""
+        self._manager.sync_from_ha_cache(notify=False)
+        super()._handle_coordinator_update()
+
+    @property
+    def options(self) -> list[str]:
+        """Return nearby device labels sorted by signal strength."""
+        return self._manager.nearby_options()
+
+    @property
+    def current_option(self) -> str:
+        """Return currently selected nearby device label."""
+        return self._manager.current_nearby_option()
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Expose full nearby device details and selected RSSI."""
+        row = self._manager.selected_nearby_row()
+        attrs: dict[str, Any] = {
+            "nearby_count": len(self._manager.nearby_rows),
+            "devices": [
+                {
+                    "name": item.get("name") or ("iBeacon" if item.get("ibeacon") else "BLE"),
+                    "id": item.get("ibeacon") or item.get("address"),
+                    "rssi": item.get("rssi"),
+                    "suggest_label": item.get("suggest"),
+                }
+                for item in self._manager.nearby_rows[:12]
+            ],
+        }
+        if row is not None:
+            attrs["selected_rssi"] = row.get("rssi")
+            attrs["selected_suggest_label"] = row.get("suggest")
+            attrs["selected_track_id"] = row.get("track_id")
+        return attrs
+
+    async def async_select_option(self, option: str) -> None:
+        """Select one nearby BLE device for quick tracking."""
+        if option == IDLE_OPTION:
+            return
+        if not self._manager.select_nearby_option(option):
+            raise HomeAssistantError("Selected BLE device is no longer in the scan list")
+
+
+class SeeedBLETrackedSelect(_SeeedBLEProxySelect):
+    """Dropdown on the Configuration card listing currently tracked targets."""
+
+    _attr_entity_category = EntityCategory.CONFIG
+    _attr_name = "Tracked BLE targets"
+    _attr_icon = "mdi:account-search"
+
+    def __init__(
+        self,
+        coordinator: SeeedHACoordinator,
+        entry: ConfigEntry,
+        manager: BLEProxyManager,
+    ) -> None:
+        """Initialize the tracked BLE targets selector."""
+        super().__init__(coordinator, entry, manager)
+        device_id = entry.data.get(CONF_DEVICE_ID, "")
+        self._attr_unique_id = f"{device_id}_ble_tracked_select"
+
+    @property
+    def options(self) -> list[str]:
+        """Return currently tracked target options."""
+        return self._manager.tracked_options()
+
+    @property
+    def current_option(self) -> str:
+        """Return selected tracked target option."""
+        return self._manager.current_tracked_option()
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Expose count and full list of tracked targets."""
+        return {
+            "tracked_count": len(self._manager.tracked_targets),
+            "targets": list(self._manager.tracked_targets),
+        }
+
+    async def async_select_option(self, option: str) -> None:
+        """Select a tracked target for inspection or removal."""
+        if option == IDLE_OPTION:
+            return
+        if not self._manager.select_tracked_option(option):
+            raise HomeAssistantError("Selected tracked target is no longer present")
+
+
 class SeeedIRGestureSelect(_SeeedIRSelect):
     """Dropdown that binds one touch gesture and syncs it to device NVS."""
 
@@ -292,3 +454,152 @@ class SeeedIRGestureSelect(_SeeedIRSelect):
                 self.async_write_ha_state()
                 return
         raise HomeAssistantError("The selected command is no longer available")
+
+
+class _SeeedBLEProxySelect(CoordinatorEntity, SelectEntity):
+    """Common wiring for BLE proxy device-card dropdown selectors."""
+
+    _attr_has_entity_name = True
+    _remove_listener: CALLBACK_TYPE | None = None
+
+    def __init__(
+        self,
+        coordinator: SeeedHACoordinator,
+        entry: ConfigEntry,
+        manager: BLEProxyManager,
+    ) -> None:
+        """Store coordinator, config entry, and BLE proxy manager."""
+        super().__init__(coordinator)
+        self._entry = entry
+        self._manager = manager
+
+    async def async_added_to_hass(self) -> None:
+        """Subscribe to manager state updates."""
+        await super().async_added_to_hass()
+        self._remove_listener = self._manager.add_update_listener(
+            self._handle_manager_update
+        )
+
+    async def async_will_remove_from_hass(self) -> None:
+        """Detach manager update listener."""
+        if self._remove_listener is not None:
+            self._remove_listener()
+            self._remove_listener = None
+        await super().async_will_remove_from_hass()
+
+    @callback
+    def _handle_manager_update(self) -> None:
+        """Push latest options and selected item to HA state."""
+        self.async_write_ha_state()
+
+    @property
+    def device_info(self) -> DeviceInfo:
+        """Attach entity to the parent T3 device card."""
+        return build_wifi_device_info(self.coordinator, self._entry)
+
+
+class SeeedBLENearbySelect(_SeeedBLEProxySelect):
+    """Dropdown on the Controls card showing nearby scanned BLE devices."""
+
+    _attr_name = "Nearby BLE devices"
+    _attr_icon = "mdi:bluetooth-audio"
+
+    def __init__(
+        self,
+        coordinator: SeeedHACoordinator,
+        entry: ConfigEntry,
+        manager: BLEProxyManager,
+    ) -> None:
+        """Initialize the nearby BLE device selector."""
+        super().__init__(coordinator, entry, manager)
+        device_id = entry.data.get(CONF_DEVICE_ID, "")
+        self._attr_unique_id = f"{device_id}_ble_nearby_select"
+
+    @callback
+    def _handle_coordinator_update(self) -> None:
+        """Keep dropdown options fresh when coordinator receives proxy updates."""
+        self._manager.sync_from_ha_cache(notify=False)
+        super()._handle_coordinator_update()
+
+    @property
+    def options(self) -> list[str]:
+        """Return nearby device labels sorted by signal strength."""
+        return self._manager.nearby_options()
+
+    @property
+    def current_option(self) -> str:
+        """Return currently selected nearby device label."""
+        return self._manager.current_nearby_option()
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Expose full nearby device details and selected RSSI."""
+        row = self._manager.selected_nearby_row()
+        attrs: dict[str, Any] = {
+            "nearby_count": len(self._manager.nearby_rows),
+            "devices": [
+                {
+                    "name": item.get("name") or ("iBeacon" if item.get("ibeacon") else "BLE"),
+                    "id": item.get("ibeacon") or item.get("address"),
+                    "rssi": item.get("rssi"),
+                    "suggest_label": item.get("suggest"),
+                }
+                for item in self._manager.nearby_rows[:12]
+            ],
+        }
+        if row is not None:
+            attrs["selected_rssi"] = row.get("rssi")
+            attrs["selected_suggest_label"] = row.get("suggest")
+            attrs["selected_track_id"] = row.get("track_id")
+        return attrs
+
+    async def async_select_option(self, option: str) -> None:
+        """Select one nearby BLE device for quick tracking."""
+        if option == IDLE_OPTION:
+            return
+        if not self._manager.select_nearby_option(option):
+            raise HomeAssistantError("Selected BLE device is no longer in the scan list")
+
+
+class SeeedBLETrackedSelect(_SeeedBLEProxySelect):
+    """Dropdown on the Configuration card listing currently tracked targets."""
+
+    _attr_entity_category = EntityCategory.CONFIG
+    _attr_name = "Tracked BLE targets"
+    _attr_icon = "mdi:account-search"
+
+    def __init__(
+        self,
+        coordinator: SeeedHACoordinator,
+        entry: ConfigEntry,
+        manager: BLEProxyManager,
+    ) -> None:
+        """Initialize the tracked BLE targets selector."""
+        super().__init__(coordinator, entry, manager)
+        device_id = entry.data.get(CONF_DEVICE_ID, "")
+        self._attr_unique_id = f"{device_id}_ble_tracked_select"
+
+    @property
+    def options(self) -> list[str]:
+        """Return currently tracked target options."""
+        return self._manager.tracked_options()
+
+    @property
+    def current_option(self) -> str:
+        """Return selected tracked target option."""
+        return self._manager.current_tracked_option()
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        """Expose count and full list of tracked targets."""
+        return {
+            "tracked_count": len(self._manager.tracked_targets),
+            "targets": list(self._manager.tracked_targets),
+        }
+
+    async def async_select_option(self, option: str) -> None:
+        """Select a tracked target for inspection or removal."""
+        if option == IDLE_OPTION:
+            return
+        if not self._manager.select_tracked_option(option):
+            raise HomeAssistantError("Selected tracked target is no longer present")

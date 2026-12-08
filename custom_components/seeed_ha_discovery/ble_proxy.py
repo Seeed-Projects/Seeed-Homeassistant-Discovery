@@ -6,7 +6,7 @@ import logging
 import re
 from typing import TYPE_CHECKING, Any, Callable
 
-from .const import CONF_DEVICE_ID, DOMAIN
+from .const import CONF_DEVICE_ID, CONF_MODEL, DOMAIN, MANUFACTURER
 
 try:
     from homeassistant.core import callback as hass_callback
@@ -14,6 +14,24 @@ except ImportError:  # Allow isolated unit tests without full HA core installed
 
     def hass_callback(func: Any) -> Any:
         return func
+
+
+def build_wifi_device_info(coordinator: Any, entry: Any):
+    """Build Home Assistant DeviceInfo linking entities to the same C5 device card."""
+    from homeassistant.helpers.device_registry import DeviceInfo
+
+    device_data = coordinator.device.device_info
+    entry_data = entry.data
+    info = DeviceInfo(
+        identifiers={(DOMAIN, entry_data.get(CONF_DEVICE_ID, ""))},
+        name=device_data.get("name", "Seeed HA Device"),
+        manufacturer=MANUFACTURER,
+        model=entry_data.get(CONF_MODEL, device_data.get("model", "ESP32")),
+        sw_version=device_data.get("version", "1.0.0"),
+    )
+    if host := entry_data.get("host"):
+        info["configuration_url"] = f"http://{host}"
+    return info
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry

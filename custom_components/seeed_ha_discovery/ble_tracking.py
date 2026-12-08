@@ -301,3 +301,347 @@ async def async_fetch_firmware_scan(
         )
     rows.sort(key=lambda item: item["rssi"], reverse=True)
     return rows[:30]
+
+
+def merge_nearby_rows(
+    primary: list[dict[str, Any]], secondary: list[dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """Merge HA Bluetooth cache rows and firmware HTTP scan rows by track_id."""
+    merged: dict[str, dict[str, Any]] = {}
+    for src_list in (primary, secondary):
+        for item in src_list:
+            tid = str(item.get("track_id", "")).strip()
+            if not tid:
+                continue
+            prev = merged.get(tid)
+            if prev is None:
+                merged[tid] = dict(item)
+                continue
+            if not prev.get("name") and item.get("name"):
+                prev["name"] = item["name"]
+            if not prev.get("address") and item.get("address"):
+                prev["address"] = item["address"]
+            if int(item.get("rssi", -127)) > int(prev.get("rssi", -127)):
+                prev["rssi"] = int(item.get("rssi", -127))
+    rows = sorted(merged.values(), key=lambda item: int(item.get("rssi", -127)), reverse=True)
+    return rows[:30]
+
+
+def format_nearby_option(row: dict[str, Any]) -> str:
+    """Build a stable SelectEntity option label (without live RSSI jitter)."""
+    name = str(row.get("name") or "").strip()
+    ibeacon = row.get("ibeacon")
+    addr = str(row.get("address") or "").strip()
+    prefix = name or ("iBeacon" if ibeacon else "BLE")
+    ident = str(ibeacon or addr)
+    return f"{prefix} · {ident}"
+
+
+def format_target_option(target: dict[str, str]) -> str:
+    """Format one tracked target as a stable SelectEntity option label."""
+    return f"{target['label']} → {target['id']}"
+
+
+class BLEProxyManager:
+    """Coordinates device-page controls (nearby scanner + tracking) for a T3 node."""
+
+    def __init__(
+        self,
+        hass: Any,
+        entry: Any,
+        device: Any,
+        proxy_source: str,
+    ) -> None:
+        """Initialize the runtime BLE proxy control state."""
+        self.hass = hass
+        self.entry = entry
+        self.device = device
+        self.proxy_source = proxy_source
+        self._listeners: list[Any] = []
+
+        self.nearby_rows: list[dict[str, Any]] = []
+        self._selected_track_id: str | None = None
+        self.tracked_targets: list[dict[str, str]] = []
+        self._selected_tracked_label: str | None = None
+        self.draft_label: str = ""
+        self.draft_manual_id: str = ""
+        self._reload_task: asyncio.Task[Any] | None = None
+        self._fw_rows: list[dict[str, Any]] = []
+
+    def add_update_listener(self, callback: Any):
+        """Subscribe an entity to control state updates."""
+        self._listeners.append(callback)
+
+        def _remove() -> None:
+            if callback in self._listeners:
+                self._listeners.remove(callback)
+
+        return _remove
+
+    def _notify_listeners(self) -> None:
+        for cb in tuple(self._listeners):
+            try:
+                cb()
+            except Exception:
+                pass
+
+    def supports_tracking(self) -> bool:
+        """Return True if the connected node firmware supports HA-side tracking."""
+        return firmware_supports_tracking(getattr(self.device, "device_info", None))
+
+    def _get_session_and_host(self) -> tuple[Any, str]:
+        from homeassistant.const import CONF_HOST
+        from homeassistant.helpers.aiohttp_client import async_get_clientsession
+
+        host = str(self.entry.data.get(CONF_HOST, "")).strip()
+        return async_get_clientsession(self.hass), host
+
+    async def async_initialize(self) -> None:
+        """Warm up nearby scan and tracked target state without blocking setup."""
+        await self.async_refresh(include_targets=True)
+
+    async def async_refresh(self, *, include_targets: bool = True) -> None:
+        """Refresh nearby BLE devices and tracked targets from HA + device HTTP."""
+        ha_rows: list[dict[str, Any]] = []
+        try:
+            from homeassistant.components.bluetooth import (
+                async_discovered_service_info,
+            )
+
+            infos = async_discovered_service_info(self.hass, connectable=False)
+            ha_rows = build_nearby_rows(infos, self.proxy_source)
+        except Exception:
+            pass
+
+        fw_rows: list[dict[str, Any]] = []
+        session, host = self._get_session_and_host()
+        if host:
+            try:
+                fw_rows = await async_fetch_firmware_scan(session, host)
+                self._fw_rows = fw_rows
+            except Exception:
+                fw_rows = self._fw_rows
+        else:
+            fw_rows = self._fw_rows
+
+        self.nearby_rows = merge_nearby_rows(ha_rows, fw_rows)
+        valid_ids = {row["track_id"] for row in self.nearby_rows}
+        if self._selected_track_id not in valid_ids:
+            self._selected_track_id = (
+                self.nearby_rows[0]["track_id"] if self.nearby_rows else None
+            )
+
+        if include_targets and host and self.supports_tracking():
+            try:
+                self.tracked_targets = await async_fetch_targets(session, host)
+            except Exception:
+                pass
+        valid_labels = {item["label"] for item in self.tracked_targets}
+        if self._selected_tracked_label not in valid_labels:
+            self._selected_tracked_label = (
+                self.tracked_targets[0]["label"] if self.tracked_targets else None
+            )
+
+        self._notify_listeners()
+
+    def sync_from_ha_cache(self, *, notify: bool = True) -> None:
+        """Merge latest HA Bluetooth advertisements without issuing HTTP requests."""
+        ha_rows: list[dict[str, Any]] = []
+        try:
+            from homeassistant.components.bluetooth import (
+                async_discovered_service_info,
+            )
+
+            infos = async_discovered_service_info(self.hass, connectable=False)
+            ha_rows = build_nearby_rows(infos, self.proxy_source)
+        except Exception:
+            return
+        if not ha_rows and not self._fw_rows:
+            return
+        self.nearby_rows = merge_nearby_rows(ha_rows, self._fw_rows)
+        valid_ids = {row["track_id"] for row in self.nearby_rows}
+        if self._selected_track_id not in valid_ids:
+            self._selected_track_id = (
+                self.nearby_rows[0]["track_id"] if self.nearby_rows else None
+            )
+        if notify:
+            self._notify_listeners()
+
+    def nearby_option_map(self) -> dict[str, dict[str, Any]]:
+        """Return mapping from stable dropdown label to nearby row dict."""
+        mapping: dict[str, dict[str, Any]] = {}
+        for row in self.nearby_rows:
+            opt = format_nearby_option(row)
+            if opt not in mapping:
+                mapping[opt] = row
+        return mapping
+
+    def nearby_options(self) -> list[str]:
+        """Return SelectEntity options for nearby BLE devices."""
+        opts = list(self.nearby_option_map().keys())
+        return opts or ["—"]
+
+    def current_nearby_option(self) -> str:
+        """Return the currently selected nearby BLE option label."""
+        for opt, row in self.nearby_option_map().items():
+            if row["track_id"] == self._selected_track_id:
+                return opt
+        opts = self.nearby_options()
+        return opts[0] if opts else "—"
+
+    def selected_nearby_row(self) -> dict[str, Any] | None:
+        """Return the row dict for the currently selected nearby BLE device."""
+        for row in self.nearby_rows:
+            if row["track_id"] == self._selected_track_id:
+                return row
+        return self.nearby_rows[0] if self.nearby_rows else None
+
+    def select_nearby_option(self, option: str) -> bool:
+        """Update the selected nearby BLE device from a dropdown choice."""
+        row = self.nearby_option_map().get(option)
+        if row is None:
+            return False
+        self._selected_track_id = row["track_id"]
+        self._notify_listeners()
+        return True
+
+    def tracked_options(self) -> list[str]:
+        """Return SelectEntity options for currently tracked targets."""
+        if not self.tracked_targets:
+            return ["—"]
+        return [format_target_option(item) for item in self.tracked_targets]
+
+    def current_tracked_option(self) -> str:
+        """Return the currently selected tracked target option label."""
+        for item in self.tracked_targets:
+            if item["label"] == self._selected_tracked_label:
+                return format_target_option(item)
+        return self.tracked_options()[0]
+
+    def select_tracked_option(self, option: str) -> bool:
+        """Update the selected tracked target from a dropdown choice."""
+        for item in self.tracked_targets:
+            if format_target_option(item) == option:
+                self._selected_tracked_label = item["label"]
+                self._notify_listeners()
+                return True
+        return False
+
+    def set_draft_label(self, value: str) -> None:
+        """Store the user-entered tracking label draft."""
+        self.draft_label = value
+        self._notify_listeners()
+
+    def set_draft_manual_id(self, value: str) -> None:
+        """Store the user-entered MAC / iBeacon UUID / IRK draft."""
+        self.draft_manual_id = value
+        self._notify_listeners()
+
+    def _schedule_reload(self) -> None:
+        async def _delayed_reload() -> None:
+            await asyncio.sleep(8.0)
+            await self.hass.config_entries.async_reload(self.entry.entry_id)
+
+        if self._reload_task is not None and not self._reload_task.done():
+            self._reload_task.cancel()
+        self._reload_task = self.hass.async_create_task(_delayed_reload())
+
+    async def _async_commit_targets(self, new_targets: list[dict[str, str]]) -> None:
+        session, host = self._get_session_and_host()
+        if not host:
+            raise ValueError("Missing device host")
+        await async_save_targets(session, host, new_targets)
+        self.tracked_targets = list(new_targets[:MAX_TRACKED])
+        self._selected_tracked_label = (
+            self.tracked_targets[0]["label"] if self.tracked_targets else None
+        )
+        self._notify_listeners()
+        self._schedule_reload()
+
+    async def async_track_selected(self) -> None:
+        """Add the currently selected nearby BLE device to tracked targets."""
+        from homeassistant.exceptions import HomeAssistantError
+
+        if not self.supports_tracking():
+            raise HomeAssistantError("Upgrade T3 firmware to v2.1.0+ to manage tracking")
+
+        session, host = self._get_session_and_host()
+        if host:
+            self.tracked_targets = await async_fetch_targets(session, host)
+
+        if len(self.tracked_targets) >= MAX_TRACKED:
+            raise HomeAssistantError(f"Already tracking the maximum of {MAX_TRACKED} devices")
+
+        row = self.selected_nearby_row()
+        if row is None:
+            raise HomeAssistantError("No nearby BLE device selected. Click Refresh first.")
+
+        final_label = (
+            sanitize_label(self.draft_label)
+            if self.draft_label.strip()
+            else row["suggest"]
+        )
+        if not final_label:
+            raise HomeAssistantError("Enter a valid tracking label")
+        if any(t["label"] == final_label for t in self.tracked_targets):
+            raise HomeAssistantError(f"Label '{final_label}' is already tracked")
+
+        norm_id = normalize_target_id(row["track_id"])
+        if not norm_id:
+            raise HomeAssistantError("Selected BLE device has no trackable ID")
+
+        await self._async_commit_targets(
+            [*self.tracked_targets, {"label": final_label, "id": norm_id}]
+        )
+        self.draft_label = ""
+        self._notify_listeners()
+
+    async def async_track_manual(self) -> None:
+        """Validate draft label + manual ID inputs and save to the T3 node."""
+        from homeassistant.exceptions import HomeAssistantError
+
+        if not self.supports_tracking():
+            raise HomeAssistantError("Upgrade T3 firmware to v2.1.0+ to manage tracking")
+
+        label = sanitize_label(self.draft_label)
+        norm_id = normalize_target_id(self.draft_manual_id)
+        if not label:
+            raise HomeAssistantError("Enter a tracking label before adding")
+        if not norm_id:
+            raise HomeAssistantError(
+                "Enter a valid MAC (AA:BB:CC:DD:EE:FF), hyphenated iBeacon UUID, or 32-hex IRK"
+            )
+
+        session, host = self._get_session_and_host()
+        if host:
+            self.tracked_targets = await async_fetch_targets(session, host)
+
+        if len(self.tracked_targets) >= MAX_TRACKED:
+            raise HomeAssistantError(f"Already tracking the maximum of {MAX_TRACKED} devices")
+        if any(t["label"] == label for t in self.tracked_targets):
+            raise HomeAssistantError(f"Label '{label}' is already tracked")
+
+        await self._async_commit_targets(
+            [*self.tracked_targets, {"label": label, "id": norm_id}]
+        )
+        self.draft_label = ""
+        self.draft_manual_id = ""
+        self._notify_listeners()
+
+    async def async_remove_selected_target(self) -> None:
+        """Remove the currently selected tracked target from the T3 node."""
+        from homeassistant.exceptions import HomeAssistantError
+
+        if not self.supports_tracking():
+            raise HomeAssistantError("Upgrade T3 firmware to v2.1.0+ to manage tracking")
+
+        session, host = self._get_session_and_host()
+        if host:
+            self.tracked_targets = await async_fetch_targets(session, host)
+
+        if not self.tracked_targets:
+            raise HomeAssistantError("No tracked BLE devices to remove")
+
+        target_label = self._selected_tracked_label or self.tracked_targets[0]["label"]
+        remaining = [t for t in self.tracked_targets if t["label"] != target_label]
+        await self._async_commit_targets(remaining)
