@@ -169,7 +169,16 @@ async def _async_setup_wifi_entry(hass: HomeAssistant, entry: ConfigEntry) -> bo
             await hass.config_entries.async_forward_entry_setups(
                 entry, loaded_platforms
             )
+
+        if device.device_info.get("ble_proxy"):
+            from .ble_proxy import async_setup_ble_proxy
+
+            entry_data["ble_proxy_unsub"] = async_setup_ble_proxy(
+                hass, entry, device
+            )
     except Exception:
+        if ble_proxy_unsub := entry_data.pop("ble_proxy_unsub", None):
+            ble_proxy_unsub()
         hass.data[DOMAIN].pop(entry.entry_id, None)
         await coordinator.async_disconnect()
         raise
@@ -268,6 +277,8 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         # unloads, so a reload cannot leave an old connection running.
         # 无论平台卸载结果如何，都释放网络资源，确保重新加载从干净状态开始。
         data = hass.data[DOMAIN].pop(entry.entry_id, data)
+        if ble_proxy_unsub := data.get("ble_proxy_unsub"):
+            ble_proxy_unsub()
         if connection_type == CONNECTION_TYPE_WIFI and "coordinator" in data:
             coordinator: SeeedHACoordinator = data["coordinator"]
             await coordinator.async_disconnect()

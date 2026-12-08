@@ -59,7 +59,7 @@ class SeeedZigbeeButtonEvent(CoordinatorEntity[SeeedHACoordinator], EventEntity)
 
     _attr_has_entity_name = True
     _attr_device_class = EventDeviceClass.BUTTON
-    _attr_event_types = ["single_press", "multi_press", "long_press_start"]
+    _attr_event_types = ["single_press", "multi_press", "long_press_start", "long_press_end"]
 
     def __init__(
         self,
@@ -113,6 +113,8 @@ class SeeedZigbeeButtonEvent(CoordinatorEntity[SeeedHACoordinator], EventEntity)
             event_data["press_count"] = press_count
         attributes = report.get("attributes")
         if isinstance(attributes, dict):
+            if gesture == "long" and attributes.get("press_phase") == "release":
+                event_type = "long_press_end"
             sequence = attributes.get("sequence")
             if type(sequence) is int:
                 event_data["sequence"] = sequence
