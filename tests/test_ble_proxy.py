@@ -293,6 +293,33 @@ class BLEProxyTest(unittest.TestCase):
         self.assertEqual(scanner.parsed_events[0][2], "DemoSensor")
         unload()
 
+    def test_cython_slot_wrapper_and_legacy_register_signature(self) -> None:
+        registered = []
+        install_stubs()
+        bt = sys.modules["homeassistant.components.bluetooth"]
+
+        class LegacyRegisterScanner(FakeBaseHaRemoteScanner):
+            pass
+
+        def legacy_register(hass, scanner):
+            registered.append(scanner)
+            return lambda: None
+
+        bt.BaseHaRemoteScanner = LegacyRegisterScanner
+        bt.async_register_scanner = legacy_register
+        ble_proxy = load_ble_proxy()
+
+        device = FakeDevice()
+        entry = SimpleNamespace(
+            entry_id="entry-ble-3",
+            title="Hallway C5 BLE",
+            data={"device_id": "D0CF13E22268"},
+        )
+        unload = ble_proxy.async_setup_ble_proxy(SimpleNamespace(), entry, device)
+        self.assertEqual(len(registered), 1)
+        self.assertEqual(registered[0].source, "D0:CF:13:E2:22:68")
+        unload()
+
 
 if __name__ == "__main__":
     unittest.main()

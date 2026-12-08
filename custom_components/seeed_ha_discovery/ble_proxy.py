@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import inspect
 import logging
 import re
 from typing import TYPE_CHECKING, Any, Callable
@@ -108,17 +107,20 @@ def _create_remote_scanner_class() -> type:
         """Remote BLE scanner receiving raw advertisements over Seeed WebSocket."""
 
         def __init__(self, source: str, adapter: str) -> None:
-            init_params = inspect.signature(BaseHaRemoteScanner.__init__).parameters
-            kwargs: dict[str, Any] = {}
-            if "connector" in init_params:
-                kwargs["connector"] = None
-            if "connectable" in init_params:
-                kwargs["connectable"] = False
-            if "requested_mode" in init_params:
-                kwargs["requested_mode"] = BluetoothScanningMode.ACTIVE
-            if "current_mode" in init_params:
-                kwargs["current_mode"] = BluetoothScanningMode.ACTIVE
-            super().__init__(source, adapter, **kwargs)
+            # BaseHaScanner is compiled with Cython in habluetooth, so calling
+            # super().__init__ directly with a TypeError fallback avoids
+            # introspecting builtin slot wrappers.
+            try:
+                super().__init__(
+                    source,
+                    adapter,
+                    connector=None,
+                    connectable=False,
+                    requested_mode=BluetoothScanningMode.ACTIVE,
+                    current_mode=BluetoothScanningMode.ACTIVE,
+                )
+            except TypeError:
+                super().__init__(source, adapter, None, False)
 
         def async_on_ble_adv(self, payload: dict[str, Any]) -> None:
             """Feed one WebSocket batch of raw BLE advertisements into habluetooth."""
@@ -193,19 +195,20 @@ def async_setup_ble_proxy(
     except Exception:
         device_id = None
 
-    reg_params = inspect.signature(async_register_scanner).parameters
-    reg_kwargs: dict[str, Any] = {}
-    if "source_domain" in reg_params:
-        reg_kwargs["source_domain"] = DOMAIN
-    if "source_model" in reg_params and (model := device.device_info.get("model")):
+    reg_kwargs: dict[str, Any] = {
+        "source_domain": DOMAIN,
+        "source_config_entry_id": entry.entry_id,
+    }
+    if model := device.device_info.get("model"):
         reg_kwargs["source_model"] = model
-    if "source_config_entry_id" in reg_params:
-        reg_kwargs["source_config_entry_id"] = entry.entry_id
-    if "source_device_id" in reg_params and device_id is not None:
+    if device_id is not None:
         reg_kwargs["source_device_id"] = device_id
 
     cleanup_callbacks: list[Callable[[], None]] = []
-    cleanup_callbacks.append(async_register_scanner(hass, scanner, **reg_kwargs))
+    try:
+        cleanup_callbacks.append(async_register_scanner(hass, scanner, **reg_kwargs))
+    except TypeError:
+        cleanup_callbacks.append(async_register_scanner(hass, scanner))
     if hasattr(scanner, "async_setup"):
         unsub_setup = scanner.async_setup()
         if callable(unsub_setup):
