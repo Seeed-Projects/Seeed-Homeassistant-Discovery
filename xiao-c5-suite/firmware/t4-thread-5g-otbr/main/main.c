@@ -1,5 +1,6 @@
 #include <ctype.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "c5_ha_idf.h"
 #include "esp_coexist.h"
@@ -77,13 +78,33 @@ static void on_usb_line(const char *line, void *ctx)
     }
 }
 
+static void decode_form_value(const char *src, char *dst, size_t cap)
+{
+    size_t out = 0;
+    for (size_t i = 0; src[i] && src[i] != '&' && out + 1 < cap; ++i) {
+        if (src[i] == '+') {
+            dst[out++] = ' ';
+        } else if (src[i] == '%' &&
+                   isxdigit((unsigned char)src[i + 1]) &&
+                   isxdigit((unsigned char)src[i + 2])) {
+            char hex[3] = {src[i + 1], src[i + 2], '\0'};
+            dst[out++] = (char)strtol(hex, NULL, 16);
+            i += 2;
+        } else {
+            dst[out++] = src[i];
+        }
+    }
+    dst[out] = '\0';
+}
+
 static esp_err_t on_http_post(const char *uri, const char *body, char *resp, size_t cap, void *ctx)
 {
     (void)uri;
     (void)ctx;
     const char *p = strstr(body, "tlv=");
-    const char *hex = p ? (p + 4) : body;
-    if (apply_thread_tlv_hex(hex)) {
+    char decoded[512];
+    decode_form_value(p ? (p + 4) : body, decoded, sizeof(decoded));
+    if (apply_thread_tlv_hex(decoded)) {
         snprintf(resp, cap, "Applied Active Thread Dataset TLV. Joining mesh...");
         return ESP_OK;
     }
@@ -104,6 +125,7 @@ static const char *role_str(otDeviceRole r)
 
 void app_main(void)
 {
+    esp_coex_wifi_i154_enable();
     const esp_vfs_eventfd_config_t evfd = {.max_fds = 5};
     ESP_ERROR_CHECK(esp_vfs_eventfd_register(&evfd));
 
@@ -117,8 +139,9 @@ void app_main(void)
         .role_slug = "otbr",
         .friendly_name = "XIAO C5 5G Thread Border Router",
         .model = "XIAO ESP32-C5",
-        .version = "1.0.0",
+        .version = "1.0.2",
         .sta_5g_only = true,
+        .sta_modem_sleep = true,
         .enable_ipv6 = true,
         .on_usb_line = on_usb_line,
         .on_http_post = on_http_post,

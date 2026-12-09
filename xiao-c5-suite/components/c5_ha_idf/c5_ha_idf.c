@@ -1012,9 +1012,21 @@ static esp_err_t try_sta_connect_attempt(const char *ssid, const char *pass,
     return ESP_FAIL;
 }
 
+static uint32_t remaining_budget_ms(int64_t deadline_us, uint32_t cap_ms)
+{
+    if (deadline_us <= 0) {
+        return cap_ms;
+    }
+    int64_t rem_ms = (deadline_us - esp_timer_get_time()) / 1000LL;
+    if (rem_ms < 1500) {
+        return 0;
+    }
+    return (rem_ms < (int64_t)cap_ms) ? (uint32_t)rem_ms : cap_ms;
+}
+
 static esp_err_t connect_wifi_credentials(const char *ssid, const char *pass, uint32_t timeout_ms)
 {
-    (void)timeout_ms;
+    int64_t deadline_us = (timeout_ms > 0) ? (esp_timer_get_time() + (int64_t)timeout_ms * 1000LL) : 0;
     // Stop any in-flight scan and disable SoftAP so STA has exclusive 2.4/5 GHz channel agility.
     if (s_scanning) {
         s_scan_stage = 0;
@@ -1047,19 +1059,23 @@ static esp_err_t connect_wifi_credentials(const char *ssid, const char *pass, ui
     }
 
     bool has_pass = (pass && pass[0] != '\0');
+    uint32_t budget = 0;
 
     if (ch_5g != 0) {
-        if (try_sta_connect_attempt(ssid, pass, WIFI_BAND_MODE_5G_ONLY, ch_5g, false, 2, 10000) == ESP_OK) {
+        budget = remaining_budget_ms(deadline_us, 10000);
+        if (budget > 0 && try_sta_connect_attempt(ssid, pass, WIFI_BAND_MODE_5G_ONLY, ch_5g, false, 2, budget) == ESP_OK) {
             nvs_save_wifi_channel(c5_ha_get_wifi_channel());
             return ESP_OK;
         }
         if (has_pass && s_last_disc_reason != WIFI_REASON_NO_AP_FOUND) {
-            if (try_sta_connect_attempt(ssid, pass, WIFI_BAND_MODE_5G_ONLY, ch_5g, true, 1, 8000) == ESP_OK) {
+            budget = remaining_budget_ms(deadline_us, 8000);
+            if (budget > 0 && try_sta_connect_attempt(ssid, pass, WIFI_BAND_MODE_5G_ONLY, ch_5g, true, 1, budget) == ESP_OK) {
                 nvs_save_wifi_channel(c5_ha_get_wifi_channel());
                 return ESP_OK;
             }
         } else if (s_last_disc_reason == WIFI_REASON_NO_AP_FOUND) {
-            if (try_sta_connect_attempt(ssid, pass, WIFI_BAND_MODE_5G_ONLY, 0, false, 1, 9000) == ESP_OK) {
+            budget = remaining_budget_ms(deadline_us, 9000);
+            if (budget > 0 && try_sta_connect_attempt(ssid, pass, WIFI_BAND_MODE_5G_ONLY, 0, false, 1, budget) == ESP_OK) {
                 nvs_save_wifi_channel(c5_ha_get_wifi_channel());
                 return ESP_OK;
             }
@@ -1067,17 +1083,20 @@ static esp_err_t connect_wifi_credentials(const char *ssid, const char *pass, ui
     }
 
     if (ch_2g != 0) {
-        if (try_sta_connect_attempt(ssid, pass, WIFI_BAND_MODE_2G_ONLY, ch_2g, false, 2, 8500) == ESP_OK) {
+        budget = remaining_budget_ms(deadline_us, 8500);
+        if (budget > 0 && try_sta_connect_attempt(ssid, pass, WIFI_BAND_MODE_2G_ONLY, ch_2g, false, 2, budget) == ESP_OK) {
             nvs_save_wifi_channel(c5_ha_get_wifi_channel());
             return ESP_OK;
         }
         if (has_pass && s_last_disc_reason != WIFI_REASON_NO_AP_FOUND) {
-            if (try_sta_connect_attempt(ssid, pass, WIFI_BAND_MODE_2G_ONLY, ch_2g, true, 1, 6500) == ESP_OK) {
+            budget = remaining_budget_ms(deadline_us, 6500);
+            if (budget > 0 && try_sta_connect_attempt(ssid, pass, WIFI_BAND_MODE_2G_ONLY, ch_2g, true, 1, budget) == ESP_OK) {
                 nvs_save_wifi_channel(c5_ha_get_wifi_channel());
                 return ESP_OK;
             }
         } else if (s_last_disc_reason == WIFI_REASON_NO_AP_FOUND) {
-            if (try_sta_connect_attempt(ssid, pass, WIFI_BAND_MODE_2G_ONLY, 0, false, 1, 7000) == ESP_OK) {
+            budget = remaining_budget_ms(deadline_us, 7000);
+            if (budget > 0 && try_sta_connect_attempt(ssid, pass, WIFI_BAND_MODE_2G_ONLY, 0, false, 1, budget) == ESP_OK) {
                 nvs_save_wifi_channel(c5_ha_get_wifi_channel());
                 return ESP_OK;
             }
@@ -1085,11 +1104,13 @@ static esp_err_t connect_wifi_credentials(const char *ssid, const char *pass, ui
     }
 
     if (ch_5g == 0 && ch_2g == 0) {
-        if (try_sta_connect_attempt(ssid, pass, WIFI_BAND_MODE_5G_ONLY, 0, false, 1, 8500) == ESP_OK) {
+        budget = remaining_budget_ms(deadline_us, 8500);
+        if (budget > 0 && try_sta_connect_attempt(ssid, pass, WIFI_BAND_MODE_5G_ONLY, 0, false, 1, budget) == ESP_OK) {
             nvs_save_wifi_channel(c5_ha_get_wifi_channel());
             return ESP_OK;
         }
-        if (try_sta_connect_attempt(ssid, pass, WIFI_BAND_MODE_2G_ONLY, 0, false, 1, 7000) == ESP_OK) {
+        budget = remaining_budget_ms(deadline_us, 7000);
+        if (budget > 0 && try_sta_connect_attempt(ssid, pass, WIFI_BAND_MODE_2G_ONLY, 0, false, 1, budget) == ESP_OK) {
             nvs_save_wifi_channel(c5_ha_get_wifi_channel());
             return ESP_OK;
         }
@@ -1601,10 +1622,14 @@ static void improv_handle_rpc(const uint8_t *data, uint8_t len)
     } else if (cmd == 0x04 && !s_cfg.skip_wifi) {
         xEventGroupWaitBits(s_wifi_ev, C5_WIFI_BIT_READY, pdFALSE, pdFALSE, pdMS_TO_TICKS(5000));
         if (s_scanning) {
-            xEventGroupWaitBits(s_wifi_ev, C5_WIFI_BIT_SCAN_DONE, pdFALSE, pdFALSE, pdMS_TO_TICKS(10000));
+            xEventGroupWaitBits(s_wifi_ev, C5_WIFI_BIT_SCAN_DONE, pdFALSE, pdFALSE, pdMS_TO_TICKS(7000));
         }
-        if (s_scan_count == 0 || (esp_timer_get_time() - s_scan_ts_us) > 45000000LL) {
-            fast_scan_aps();
+        if (s_scan_count == 0) {
+            start_fast_scan_async(false);
+            xEventGroupWaitBits(s_wifi_ev, C5_WIFI_BIT_SCAN_DONE, pdFALSE, pdFALSE, pdMS_TO_TICKS(6500));
+        } else if ((esp_timer_get_time() - s_scan_ts_us) > 45000000LL) {
+            start_fast_scan_async(false);
+            xEventGroupWaitBits(s_wifi_ev, C5_WIFI_BIT_SCAN_DONE, pdFALSE, pdFALSE, pdMS_TO_TICKS(6500));
         }
         for (int i = 0; i < s_scan_count; ++i) {
             char rssi_s[12];
@@ -1638,11 +1663,9 @@ static void improv_handle_rpc(const uint8_t *data, uint8_t len)
         uint8_t st = 0x03;
         improv_send_packet(0x01, &st, 1);
 
-        if (connect_wifi_credentials(ssid, pass, 18000) == ESP_OK) {
+        if (connect_wifi_credentials(ssid, pass, 22000) == ESP_OK) {
             nvs_save_wifi(ssid, pass);
             s_got_ip_pending = false;
-            start_servers_and_mdns();
-            publish_wifi_telemetry();
 
             st = 0x04;
             improv_send_packet(0x01, &st, 1);
@@ -1652,6 +1675,14 @@ static void improv_handle_rpc(const uint8_t *data, uint8_t len)
             improv_send_rpc_strings(0x01, urls, 1);
             usb_serial_jtag_wait_tx_done(pdMS_TO_TICKS(150));
 
+            if (s_cfg.sta_modem_sleep) {
+                esp_err_t err = esp_wifi_set_ps(WIFI_PS_MIN_MODEM);
+                if (err != ESP_OK) {
+                    ESP_LOGW(TAG, "Could not enable Wi-Fi modem sleep: %s", esp_err_to_name(err));
+                }
+            }
+            start_servers_and_mdns();
+            publish_wifi_telemetry();
             s_app_wifi_ready = true;
             ESP_LOGI(TAG, "STA online via Improv: %s (CH%u, %d dBm)",
                      url, c5_ha_get_wifi_channel(), (int)c5_ha_get_wifi_rssi());

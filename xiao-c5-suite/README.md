@@ -146,14 +146,33 @@ Available gestures depend on the button model and its firmware. Once all devices
 
 ### T4 Wireless Thread Border Router
 
-**Prerequisites** — Place the C5 and HA on a mutually reachable home LAN with LAN IPv6 enabled. Joining an existing Thread network requires that network's **Active Dataset TLV** (the complete Thread credential). For a brand-new setup where HA manages pairing credentials directly, create your home Thread network with [T2](#t2-usb-thread-border-stick) first.
+**Prerequisites** — Make sure the included black patch antenna is snapped onto the C5, `Seeed HA Discovery` (`v3.14.0+`) is installed in HA, the C5 and HA share a mutually reachable home LAN, and LAN **IPv6** is enabled on your router. T4 plugs into any USB wall charger in your living room or bedroom and bridges Thread devices to your home LAN over 5 GHz Wi-Fi. To join an existing home Thread network, make sure HA already has a Preferred Thread network (such as one created with [T2](#t2-usb-thread-border-stick)).
 
-1. **Connect C5**. Flash T4, connect to your home Wi-Fi, add `XIAO C5 5G Thread Border Router` in HA, and open its device card.
-2. **Obtain existing network credentials**. In HA under **Settings → Connectivity → Thread**, locate the target network, open **Network info**, and copy the full **Active Dataset TLV**. If credentials are managed by another border router, retrieve them from that manager first. If only the network name is listed, import existing credentials via the HA phone app before checking network info. [HA Thread Network & Credentials Guide](https://www.home-assistant.io/integrations/thread/#understanding-the-thread-configuration-page)
-3. **Apply credentials to T4**. Click **Visit** on the T4 device card, locate **Join Existing HA Thread Network (TLV)**, paste the TLV string, and click **Apply Thread Dataset TLV**.
-4. **Verify join and pair devices**. Return to the T4 device page, confirm **Thread Network Name** and **Thread Channel** match the target network, and wait for **Thread Role** to become `router` or `leader`. Then use the HA phone app synced with that network's credentials to add Matter over Thread devices following the [T2 QR-code pairing steps](#t2-usb-thread-border-stick).
+1. **Flash T4, connect Wi-Fi, and add to HA**.
+   - Find **T4 · Wireless Thread Border Router** on the Web Flasher and click **Install & Configure** (check **Erase device** when switching roles), then connect to your home **5 GHz Wi-Fi** in the auto-opened **Configure Wi-Fi** dialog (staying cleanly separated from 2.4 GHz Thread).
+   - Claim the discovered **`XIAO C5 5G Thread Border Router`** under **Settings → Devices & services** in HA, then plug the board into a USB wall charger at the target location.
+   - Open the T4 device page and wait about 5–15 seconds to verify that its 4 built-in status entities update normally:
+     - **Thread Role**: transitions to `leader` (standalone network) or `router` (joined an existing mesh) once startup completes
+     - **Thread Network Name**: defaults to `XIAO-C5-Thread` on first boot
+     - **Thread Channel**: defaults to `25` on first boot
+     - **Thread RLOC16**: shows the node's 16-bit Thread mesh short address (such as `0x0400`)
+   ![XIAO C5 5G Thread Border Router device page](assets/ha-t4-otbr-device.png)
+2. **One-click join to HA Preferred Thread network (recommended)**.
+   - Newer Home Assistant versions hide raw hex credentials on the **Network information** page and only display the network name and channel, so no manual copy is needed.
+   - Open the **`XIAO C5 5G Thread Border Router`** device page in HA and click **`Join HA Preferred Thread network`** in the **Controls** card. The integration reads HA's stored Preferred Thread dataset (such as `ha-thread-xxxx`) and pushes it to T4 automatically, switching channels to join the mesh.
+   ![T4 device page after one-click join to HA Preferred Thread network](assets/ha-t4-otbr-joined.png)
+3. **Manual TLV join (optional, for external Thread networks)**.
+   - To join an external custom Thread network rather than HA's Preferred network, click **Visit** on the left of the T4 device page to open its onboard web page `http://<board-IP>/`.
+   - Locate the **Join Existing HA Thread Network (TLV)** card, paste the target network's full hex TLV, and click **Apply Thread Dataset TLV**. The page replies `Applied Active Thread Dataset TLV. Joining mesh...` once accepted.
+4. **Verify mesh joining and Matter over Thread control**.
+   - **Check the T4 device page**: Return to the **`XIAO C5 5G Thread Border Router`** device page in HA and wait about 5–20 seconds to confirm **Thread Network Name** and **Thread Channel** match your HA Preferred network, **Thread Role** becomes `router` (or takes over as `leader` if no other leader is present), and **Thread RLOC16** shows a valid address.
+   - **Check the HA Thread border router list**: Open **Settings → Devices & services → Thread → Configure** in HA and confirm the wireless border router appears under the Preferred network card.
+   ![T4 joined HA Preferred Thread network](assets/ha-t4-thread-preferred.png)
+   - **Verify device control and pairing**:
+     - **Verify wireless bridging and failover**: If you already paired a Matter over Thread device via [T2](#t2-usb-thread-border-stick), test toggling or adjusting it in HA. To verify T4 standalone wireless failover, temporarily unplug T2, wait about 30–60 seconds for T4's **Thread Role** to become `leader`, and confirm the Matter device still responds normally.
+     - **Pair a new device**: Use the HA phone app already synced with the Preferred network credentials from [T2 step 3](#t2-usb-thread-border-stick) and scan to bind a new Matter over Thread device following [T2 step 4](#t2-usb-thread-border-stick).
 
-On first boot with no saved Thread credentials, T4 forms `XIAO-C5-Thread`. To pair Matter devices onto that network from a phone, the phone also needs that network's credentials. Joining a home network whose credentials HA already manages lets you reuse the standard phone pairing flow.
+On first boot with no saved external credentials, T4 forms a standalone `XIAO-C5-Thread` network on channel `25` as `leader`. Because mobile Matter pairing requires the phone to hold the target Thread network's credentials, the recommended workflow is to create a HA-managed Preferred network first and join T4 to it via the TLV steps above so you can reuse the standard mobile QR-code pairing flow.
 
 ### T5 Wireless Bridge and Companion Button
 

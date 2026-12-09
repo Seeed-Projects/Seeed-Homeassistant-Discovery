@@ -146,14 +146,33 @@ python3 -m http.server --bind 127.0.0.1 --directory docs 8090
 
 ### T4 无线 Thread 边界路由器
 
-**准备**　C5 与 HA 使用可互通的家庭局域网，并保持局域网 IPv6 可用。要让 T4 加入现有 Thread 网络，需要该网络的 **Active Dataset TLV**，也就是完整的 Thread 入网凭据。初次搭建且需要从 HA 管理配对凭据时，可先按 [T2](#t2-usb-thread-接收棒) 建立家庭 Thread 网络。
+**准备**　确认 C5 板载黑色贴片天线已扣紧，HA 已安装或升级 `Seeed HA Discovery` 集成（`v3.14.0+`），C5 与 HA 位于同一可互通的家庭局域网，且路由器已开启局域网 **IPv6**。T4 可插在客厅、卧室等任意 USB 充电头上，通过 5 GHz Wi-Fi 把 Thread 网络桥接到家庭局域网。如需把 T4 并入现有家庭 Thread 网络，先确认 HA 中已有首选 Thread 网络（如按 [T2](#t2-usb-thread-接收棒) 建立的网络）。
 
-1. **接入 C5**。烧录 T4 后连接家庭 Wi-Fi，在 HA 添加 `XIAO C5 5G Thread Border Router`，打开设备卡片。
-2. **取得现有网络凭据**。在 HA 的 **设置 → 连接 → Thread** 找到要加入的网络，打开 **网络信息**，复制完整的 **Active Dataset TLV**。如果凭据由另一台边界路由器管理，先从能读取该网络凭据的管理端取得。只有网络名称时，先用 HA 手机 App 导入已有凭据再检查网络信息。[HA 的 Thread 网络与凭据说明](https://www.home-assistant.io/integrations/thread/#understanding-the-thread-configuration-page)
-3. **写入 T4**。打开 T4 卡片的 **访问（Visit）**，找到 **Join Existing HA Thread Network (TLV)**，粘贴凭据，点击 **Apply Thread Dataset TLV**。
-4. **确认并网与配对**。回到 T4 设备页，对照 **Thread Network Name** 和 **Thread Channel** 是否与目标网络一致，等 **Thread Role** 变为 `router` 或 `leader`。随后用已同步该网络凭据的 HA 手机 App 按 [T2 的扫码步骤](#t2-usb-thread-接收棒) 添加 Matter over Thread 设备。
+1. **刷入 T4、连网并添加到 HA**。
+   - 在网页烧录器找到 **T4 · 无线 Thread 边界路由器** 点击 **安装并配网**（切换用途时勾选 **Erase device**），在自动弹出的 **Configure Wi-Fi** 中连接家庭 **5 GHz Wi-Fi**（与 2.4 GHz Thread 互不干扰）。
+   - 在 HA 的 **设置 → 设备与服务** 认领发现的 **`XIAO C5 5G Thread Border Router`**，随后把板子插到目标位置的 USB 充电头上。
+   - 打开 T4 设备页，等待约 5–15 秒确认 4 个自带状态实体正常刷新：
+     - **Thread Role**：启动完成后变为 `leader`（独立建网）或 `router`（并入现有网络）
+     - **Thread Network Name**：首次上电默认显示 `XIAO-C5-Thread`
+     - **Thread Channel**：首次上电默认显示 `25`
+     - **Thread RLOC16**：显示节点在 Thread 网格中的 16 位短地址（如 `0x0400`）
+   ![XIAO C5 5G Thread Border Router 设备页](assets/ha-t4-otbr-device.png)
+2. **一键并入 HA 首选 Thread 网络（推荐）**。
+   - 新版 Home Assistant 的 **Network information** 页面会隐藏原始十六进制凭据，只显示网络名称和频道，无需手动复制。
+   - 在 HA 的 **`XIAO C5 5G Thread Border Router`** 设备页直接查看 **Controls（控制）** 卡片，点击 **`Join HA Preferred Thread network`**。集成会自动读取 HA 中已保存的首选 Thread 网络凭据（如 `ha-thread-xxxx`）并下发到 T4，T4 会自动切换信道并加入现有网格。
+   ![T4 一键并入 HA 首选 Thread 网络后的设备页](assets/ha-t4-otbr-joined.png)
+3. **手动 TLV 并网（可选，适用于外部 Thread 网络）**。
+   - 如需并入外部自定义 Thread 网络而非 HA 首选网络，在 T4 设备页左侧点击 **访问（Visit）** 打开板载网页 `http://<板子IP>/`。
+   - 找到 **Join Existing HA Thread Network (TLV)** 卡片，粘贴目标网络的完整十六进制 TLV 后点击 **Apply Thread Dataset TLV**，页面返回 `Applied Active Thread Dataset TLV. Joining mesh...` 即表示写入成功。
+4. **验证并网效果与 Matter over Thread 设备控制**。
+   - **核对 T4 设备页**：回到 HA 的 **`XIAO C5 5G Thread Border Router`** 设备页，等待约 5–20 秒确认 **Thread Network Name** 与 **Thread Channel** 已和 HA 首选网络一致，**Thread Role** 变为 `router`（或网络中仅剩 T4 时自动接管为 `leader`），**Thread RLOC16** 显示有效地址。
+   - **核对 HA Thread 边界路由器列表**：打开 HA 的 **设置 → 设备与服务 → Thread → 配置**，在首选网络卡片下方确认新增了无线边界路由器节点。
+   ![T4 已并入 HA 首选 Thread 网络](assets/ha-t4-thread-preferred.png)
+   - **验证设备控制与配对**：
+     - **验证无线桥接与冗余**：若该网络下已有通过 [T2](#t2-usb-thread-接收棒) 配好的 Matter over Thread 设备，可在 HA 中正常开关或调节它；如需验证 T4 独立无线承载能力，可暂时拔掉 T2，等待约 30–60 秒让 T4 的 **Thread Role** 切为 `leader`，此时再次操作该 Matter 设备仍可正常响应。
+     - **添加新设备**：用已按 [T2 第 3 步](#t2-usb-thread-接收棒) 同步过首选网络凭据的 HA 手机 App，按 [T2 第 4 步](#t2-usb-thread-接收棒) 扫码绑定新的 Matter over Thread 设备。
 
-首次上电且板上没有保存的 Thread 凭据时，T4 会建立 `XIAO-C5-Thread`。要用手机为这张网络配对 Matter 设备，手机也需要这张网络的凭据。加入 HA 已能管理凭据的家庭网络后，可以沿用该网络的手机配对流程。
+首次上电且板上没有保存外部凭据时，T4 会在信道 `25` 独立建立 `XIAO-C5-Thread` 网络并将角色置为 `leader`。由于手机端配对 Matter 设备需要持有目标 Thread 网络的凭据，日常推荐先在 HA 建立可管理凭据的首选网络，再通过上方 TLV 步骤将 T4 并入同一网络，直接沿用标准手机扫码配对流程。
 
 ### T5 无线接收桥与配套按钮
 
