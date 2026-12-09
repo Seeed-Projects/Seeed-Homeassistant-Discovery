@@ -156,7 +156,6 @@ Available gestures depend on the button model and its firmware. Once all devices
      - **Thread Network Name**: defaults to `XIAO-C5-Thread` on first boot
      - **Thread Channel**: defaults to `25` on first boot
      - **Thread RLOC16**: shows the node's 16-bit Thread mesh short address (such as `0x0400`)
-   ![XIAO C5 5G Thread Border Router device page](assets/ha-t4-otbr-device.png)
 2. **One-click join to HA Preferred Thread network (recommended)**.
    - Newer Home Assistant versions hide raw hex credentials on the **Network information** page and only display the network name and channel, so no manual copy is needed.
    - Open the **`XIAO C5 5G Thread Border Router`** device page in HA and click **`Join HA Preferred Thread network`** in the **Controls** card. The integration reads HA's stored Preferred Thread dataset (such as `ha-thread-xxxx`) and pushes it to T4 automatically, switching channels to join the mesh.

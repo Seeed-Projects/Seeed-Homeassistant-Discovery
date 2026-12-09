@@ -156,7 +156,6 @@ python3 -m http.server --bind 127.0.0.1 --directory docs 8090
      - **Thread Network Name**：首次上电默认显示 `XIAO-C5-Thread`
      - **Thread Channel**：首次上电默认显示 `25`
      - **Thread RLOC16**：显示节点在 Thread 网格中的 16 位短地址（如 `0x0400`）
-   ![XIAO C5 5G Thread Border Router 设备页](assets/ha-t4-otbr-device.png)
 2. **一键并入 HA 首选 Thread 网络（推荐）**。
    - 新版 Home Assistant 的 **Network information** 页面会隐藏原始十六进制凭据，只显示网络名称和频道，无需手动复制。
    - 在 HA 的 **`XIAO C5 5G Thread Border Router`** 设备页直接查看 **Controls（控制）** 卡片，点击 **`Join HA Preferred Thread network`**。集成会自动读取 HA 中已保存的首选 Thread 网络凭据（如 `ha-thread-xxxx`）并下发到 T4，T4 会自动切换信道并加入现有网格。
