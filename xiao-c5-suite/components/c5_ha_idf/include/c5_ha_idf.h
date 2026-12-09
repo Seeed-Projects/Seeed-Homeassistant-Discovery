@@ -27,6 +27,7 @@ typedef struct {
     bool sta_modem_sleep;
     bool enable_ipv6;
     bool skip_wifi;
+    bool ble_proxy;
     c5_ha_state_cb_t on_ha_state;
     c5_ha_usb_line_cb_t on_usb_line;
     c5_ha_http_post_cb_t on_http_post;
@@ -59,6 +60,7 @@ void c5_ha_register_subdevice(const char *id, const char *entity_prefix,
                               const char *name, const char *model, const char *manufacturer);
 
 esp_err_t c5_ha_send_entity_action(const char *action, const char *ha_entity_id);
+bool c5_ha_send_raw_json(const char *json_str);
 
 #ifdef __cplusplus
 }

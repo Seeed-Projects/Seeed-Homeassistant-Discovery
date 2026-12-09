@@ -1,158 +1,243 @@
+// XIAO ESP32-C5 T3: 5 GHz Home Assistant Bluetooth Proxy
+// Streams raw BLE advertisements (active scan: ADV + SCAN_RSP) over 5 GHz Wi-Fi
+// WebSocket into Home Assistant's native Bluetooth stack via Seeed HA Discovery,
+// while exposing universal proximity/health telemetry and optional room tracking.
+
+#include <ctype.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
-#include "c5_ha_idf.h"
-#include "esp_log.h"
-#include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
-#include "host/ble_hs.h"
+#include "esp_log.h"
+#include "esp_timer.h"
 #include "nimble/nimble_port.h"
 #include "nimble/nimble_port_freertos.h"
+#include "host/ble_hs.h"
+#include "host/ble_gap.h"
+#include "c5_ha_idf.h"
 #include "tracker.h"
 
-#define TAG "t3_ble_5g"
-#define MAX_TRACKED_BLE 8
+#define TAG "t3_ble"
+
+#define FWD_QUEUE_CAP       24
+#define DEDUP_CACHE_CAP     32
+#define SEEN_DEV_CAP        64
+#define SEEN_EXPIRE_US      (60 * 1000000LL)
+#define FWD_MIN_REFRESH_US  (1000 * 1000LL)
+#define FWD_RSSI_REFRESH_US (250 * 1000LL)
+#define FWD_BATCH_MAX       12
+
+typedef struct {
+    uint8_t addr[6];
+    uint8_t addr_type;
+    int8_t rssi;
+    uint8_t len;
+    uint8_t data[31];
+} fwd_item_t;
 
 typedef struct {
     bool used;
     uint8_t addr[6];
-    int idx_rssi;
-    int idx_temp;
-    int idx_hum;
-    int idx_batt;
-    int idx_motion;
-    int8_t last_rssi;
-    int64_t last_seen_us;
-} ble_peer_slot_t;
+    uint32_t hash;
+    int8_t rssi;
+    int64_t last_fwd_us;
+} dedup_slot_t;
 
-static volatile uint32_t s_adv_total = 0;
-static int s_idx_adv_rate = -1;
-static int s_idx_nearest_mac = -1;
-static int s_idx_nearest_rssi = -1;
-static int s_idx_peer_count = -1;
-static ble_peer_slot_t s_peers[MAX_TRACKED_BLE];
+typedef struct {
+    bool used;
+    uint8_t addr[6];
+    int8_t rssi;
+    int64_t last_seen_us;
+    char name[20];
+} seen_dev_t;
+
 static portMUX_TYPE s_ble_lock = portMUX_INITIALIZER_UNLOCKED;
+
+static fwd_item_t s_fwd_q[FWD_QUEUE_CAP];
+static uint8_t s_fwd_head = 0;
+static uint8_t s_fwd_tail = 0;
+static uint8_t s_fwd_count = 0;
+
+static dedup_slot_t s_dedup[DEDUP_CACHE_CAP];
+static seen_dev_t s_seen[SEEN_DEV_CAP];
+
+static uint32_t s_adv_total = 0;
+static uint32_t s_fwd_total = 0;
+
+static uint8_t s_strongest_mac[6];
+static int8_t s_strongest_rssi = -127;
+static char s_strongest_name[20];
+
+static int s_idx_proxy_status = -1;
+static int s_idx_nearby_count = -1;
+static int s_idx_adv_rate = -1;
+static int s_idx_fwd_rate = -1;
+static int s_idx_nearest_dev = -1;
+static int s_idx_nearest_rssi = -1;
+
+static char s_batch_json[2048];
 
 static void start_ble_scan(void);
 
-static ble_peer_slot_t *get_or_alloc_bthome_peer(const uint8_t addr[6])
+static uint32_t fnv1a_32(const uint8_t *data, uint8_t len)
 {
-    for (int i = 0; i < MAX_TRACKED_BLE; ++i) {
-        if (s_peers[i].used && memcmp(s_peers[i].addr, addr, 6) == 0) {
-            return &s_peers[i];
-        }
+    uint32_t h = 2166136261u;
+    for (uint8_t i = 0; i < len; ++i) {
+        h ^= data[i];
+        h *= 16777619u;
     }
-    for (int i = 0; i < MAX_TRACKED_BLE; ++i) {
-        if (!s_peers[i].used) {
-            memset(&s_peers[i], 0, sizeof(s_peers[i]));
-            s_peers[i].used = true;
-            memcpy(s_peers[i].addr, addr, 6);
-            s_peers[i].idx_rssi = -1;
-            s_peers[i].idx_temp = -1;
-            s_peers[i].idx_hum = -1;
-            s_peers[i].idx_batt = -1;
-            s_peers[i].idx_motion = -1;
-            return &s_peers[i];
+    return h;
+}
+
+static void extract_local_name(const uint8_t *ad, uint8_t ad_len, char *out, size_t cap)
+{
+    out[0] = '\0';
+    size_t pos = 0;
+    while (pos + 2 <= ad_len) {
+        uint8_t flen = ad[pos];
+        if (flen == 0 || pos + 1 + flen > ad_len) break;
+        uint8_t ftype = ad[pos + 1];
+        if ((ftype == 0x09 || ftype == 0x08) && flen > 1) {
+            size_t n = (size_t)(flen - 1);
+            if (n >= cap) n = cap - 1;
+            size_t o = 0;
+            for (size_t i = 0; i < n; ++i) {
+                uint8_t c = ad[pos + 2 + i];
+                if (c >= 0x20 && c < 0x7F && c != '"' && c != '\\') {
+                    out[o++] = (char)c;
+                }
+            }
+            out[o] = '\0';
+            if (ftype == 0x09) return;
         }
+        pos += 1 + flen;
+    }
+}
+
+static const char *detect_generic_proto_tag(const uint8_t *ad, uint8_t ad_len)
+{
+    size_t pos = 0;
+    while (pos + 2 <= ad_len) {
+        uint8_t flen = ad[pos];
+        if (flen == 0 || pos + 1 + flen > ad_len) break;
+        uint8_t ftype = ad[pos + 1];
+        if (ftype == 0x16 && flen >= 3) {
+            uint16_t uuid16 = (uint16_t)ad[pos + 2] | ((uint16_t)ad[pos + 3] << 8);
+            if (uuid16 == 0xFCD2 || uuid16 == 0x181C || uuid16 == 0x181A ||
+                uuid16 == 0xFE95 || uuid16 == 0xFDCD) {
+                return "Sensor";
+            }
+        }
+        pos += 1 + flen;
     }
     return NULL;
 }
 
-static void parse_bthome_v2(const uint8_t addr[6], int8_t rssi, const uint8_t *svc, uint8_t len)
+static void record_seen_device_locked(const uint8_t addr[6], int8_t rssi, const char *name, int64_t now_us)
 {
-    // svc[0..1] = 0xD2 0xFC (UUID 0xFCD2), svc[2] = BTHome device info byte
-    if (len < 4 || svc[0] != 0xD2 || svc[1] != 0xFC) {
-        return;
-    }
-    if ((svc[2] & 0xE0) != 0x40 || (svc[2] & 0x01) != 0) {
-        return; // Only unencrypted BTHome v2
-    }
+    int slot = -1;
+    int oldest_idx = 0;
+    int64_t oldest_us = INT64_MAX;
 
-    ble_peer_slot_t *peer = get_or_alloc_bthome_peer(addr);
-    if (!peer) {
-        return;
-    }
-    peer->last_rssi = rssi;
-    peer->last_seen_us = esp_timer_get_time();
-
-    char short_id[8];
-    snprintf(short_id, sizeof(short_id), "%02x%02x", addr[1], addr[0]);
-    if (peer->idx_rssi < 0) {
-        char id[32], nm[44];
-        snprintf(id, sizeof(id), "ble_%s_rssi", short_id);
-        snprintf(nm, sizeof(nm), "BLE %02X%02X RSSI", addr[1], addr[0]);
-        peer->idx_rssi = c5_ha_add_sensor(id, nm, "signal_strength", "dBm", 0, "mdi:bluetooth-audio");
-    }
-    c5_ha_set_sensor_float(peer->idx_rssi, (float)rssi);
-
-    size_t pos = 3;
-    while (pos < len) {
-        uint8_t obj = svc[pos++];
-        if (obj == 0x01 && pos + 1 <= len) { // Battery %
-            uint8_t v = svc[pos++];
-            if (peer->idx_batt < 0) {
-                char id[32], nm[44];
-                snprintf(id, sizeof(id), "ble_%s_batt", short_id);
-                snprintf(nm, sizeof(nm), "BLE %02X%02X Battery", addr[1], addr[0]);
-                peer->idx_batt = c5_ha_add_sensor(id, nm, "battery", "%", 0, "mdi:battery");
+    for (int i = 0; i < SEEN_DEV_CAP; ++i) {
+        if (s_seen[i].used) {
+            if (memcmp(s_seen[i].addr, addr, 6) == 0) {
+                slot = i;
+                break;
             }
-            c5_ha_set_sensor_float(peer->idx_batt, (float)v);
-        } else if (obj == 0x02 && pos + 2 <= len) { // Temp sint16 * 0.01
-            int16_t raw = (int16_t)(svc[pos] | (svc[pos + 1] << 8));
-            pos += 2;
-            if (peer->idx_temp < 0) {
-                char id[32], nm[44];
-                snprintf(id, sizeof(id), "ble_%s_temp", short_id);
-                snprintf(nm, sizeof(nm), "BLE %02X%02X Temperature", addr[1], addr[0]);
-                peer->idx_temp = c5_ha_add_sensor(id, nm, "temperature", "°C", 1, "mdi:thermometer");
+            if (s_seen[i].last_seen_us < oldest_us) {
+                oldest_us = s_seen[i].last_seen_us;
+                oldest_idx = i;
             }
-            c5_ha_set_sensor_float(peer->idx_temp, (float)raw * 0.01f);
-        } else if (obj == 0x45 && pos + 2 <= len) { // Temp sint16 * 0.1
-            int16_t raw = (int16_t)(svc[pos] | (svc[pos + 1] << 8));
-            pos += 2;
-            if (peer->idx_temp < 0) {
-                char id[32], nm[44];
-                snprintf(id, sizeof(id), "ble_%s_temp", short_id);
-                snprintf(nm, sizeof(nm), "BLE %02X%02X Temperature", addr[1], addr[0]);
-                peer->idx_temp = c5_ha_add_sensor(id, nm, "temperature", "°C", 1, "mdi:thermometer");
-            }
-            c5_ha_set_sensor_float(peer->idx_temp, (float)raw * 0.1f);
-        } else if (obj == 0x03 && pos + 2 <= len) { // Humidity uint16 * 0.01
-            uint16_t raw = (uint16_t)(svc[pos] | (svc[pos + 1] << 8));
-            pos += 2;
-            if (peer->idx_hum < 0) {
-                char id[32], nm[44];
-                snprintf(id, sizeof(id), "ble_%s_hum", short_id);
-                snprintf(nm, sizeof(nm), "BLE %02X%02X Humidity", addr[1], addr[0]);
-                peer->idx_hum = c5_ha_add_sensor(id, nm, "humidity", "%", 1, "mdi:water-percent");
-            }
-            c5_ha_set_sensor_float(peer->idx_hum, (float)raw * 0.01f);
-        } else if (obj == 0x2E && pos + 1 <= len) { // Humidity uint8
-            uint8_t raw = svc[pos++];
-            if (peer->idx_hum < 0) {
-                char id[32], nm[44];
-                snprintf(id, sizeof(id), "ble_%s_hum", short_id);
-                snprintf(nm, sizeof(nm), "BLE %02X%02X Humidity", addr[1], addr[0]);
-                peer->idx_hum = c5_ha_add_sensor(id, nm, "humidity", "%", 0, "mdi:water-percent");
-            }
-            c5_ha_set_sensor_float(peer->idx_hum, (float)raw);
-        } else if ((obj == 0x21 || obj == 0x20 || obj == 0x11 || obj == 0x0F) && pos + 1 <= len) {
-            uint8_t raw = svc[pos++];
-            if (peer->idx_motion < 0) {
-                char id[32], nm[44];
-                snprintf(id, sizeof(id), "ble_%s_motion", short_id);
-                snprintf(nm, sizeof(nm), "BLE %02X%02X Motion", addr[1], addr[0]);
-                peer->idx_motion = c5_ha_add_sensor(id, nm, NULL, "", 0, "mdi:motion-sensor");
-            }
-            c5_ha_set_sensor_float(peer->idx_motion, (float)raw);
-        } else {
-            break;
+        } else if (slot < 0) {
+            slot = i;
         }
+    }
+    if (slot < 0) {
+        slot = oldest_idx;
+        memset(&s_seen[slot], 0, sizeof(s_seen[slot]));
+    }
+
+    seen_dev_t *d = &s_seen[slot];
+    if (!d->used) {
+        memset(d, 0, sizeof(*d));
+        d->used = true;
+        memcpy(d->addr, addr, 6);
+    }
+    d->rssi = rssi;
+    d->last_seen_us = now_us;
+    if (name && name[0]) {
+        snprintf(d->name, sizeof(d->name), "%s", name);
+    }
+    if (rssi > s_strongest_rssi) {
+        s_strongest_rssi = rssi;
+        memcpy(s_strongest_mac, addr, 6);
+        snprintf(s_strongest_name, sizeof(s_strongest_name), "%s", d->name);
     }
 }
 
-static uint8_t s_strongest_mac[6];
-static int8_t s_strongest_rssi = -127;
+static bool should_forward_locked(const uint8_t addr[6], int8_t rssi, uint32_t hash, int64_t now_us)
+{
+    int slot = -1;
+    int oldest_idx = 0;
+    int64_t oldest_us = INT64_MAX;
+
+    for (int i = 0; i < DEDUP_CACHE_CAP; ++i) {
+        if (s_dedup[i].used) {
+            if (memcmp(s_dedup[i].addr, addr, 6) == 0) {
+                slot = i;
+                break;
+            }
+            if (s_dedup[i].last_fwd_us < oldest_us) {
+                oldest_us = s_dedup[i].last_fwd_us;
+                oldest_idx = i;
+            }
+        } else if (slot < 0) {
+            slot = i;
+        }
+    }
+
+    if (slot < 0) {
+        slot = oldest_idx;
+        s_dedup[slot].used = false;
+    }
+
+    dedup_slot_t *c = &s_dedup[slot];
+    if (c->used) {
+        int64_t dt = now_us - c->last_fwd_us;
+        int dr = (int)rssi - (int)c->rssi;
+        if (dr < 0) dr = -dr;
+        if (c->hash == hash && dt < FWD_MIN_REFRESH_US && !(dr >= 4 && dt >= FWD_RSSI_REFRESH_US)) {
+            return false;
+        }
+    }
+
+    c->used = true;
+    memcpy(c->addr, addr, 6);
+    c->hash = hash;
+    c->rssi = rssi;
+    c->last_fwd_us = now_us;
+    return true;
+}
+
+static void enqueue_fwd_locked(const uint8_t addr[6], uint8_t addr_type, int8_t rssi,
+                               const uint8_t *ad, uint8_t ad_len)
+{
+    if (s_fwd_count >= FWD_QUEUE_CAP) {
+        // Drop oldest packet so HA always gets the freshest advertisement.
+        s_fwd_head = (uint8_t)((s_fwd_head + 1) % FWD_QUEUE_CAP);
+        s_fwd_count--;
+    }
+    fwd_item_t *it = &s_fwd_q[s_fwd_tail];
+    memcpy(it->addr, addr, 6);
+    it->addr_type = addr_type;
+    it->rssi = rssi;
+    it->len = ad_len;
+    memcpy(it->data, ad, ad_len);
+    s_fwd_tail = (uint8_t)((s_fwd_tail + 1) % FWD_QUEUE_CAP);
+    s_fwd_count++;
+}
 
 static int gap_event_cb(struct ble_gap_event *event, void *arg)
 {
@@ -161,39 +246,175 @@ static int gap_event_cb(struct ble_gap_event *event, void *arg)
         s_adv_total++;
         const int8_t rssi = event->disc.rssi;
         const uint8_t *addr = event->disc.addr.val;
+        const uint8_t addr_type = event->disc.addr.type;
+        const uint8_t *ad = event->disc.data;
+        const uint8_t ad_len = event->disc.length_data;
+        const int64_t now_us = esp_timer_get_time();
+
+        char name[20];
+        extract_local_name(ad, ad_len, name, sizeof(name));
+
+        const bool ws_ready = c5_ha_is_ws_connected();
+        const bool can_fwd = ws_ready && ad_len > 0 && ad_len <= 31;
+        const uint32_t hash = can_fwd ? fnv1a_32(ad, ad_len) : 0;
 
         taskENTER_CRITICAL(&s_ble_lock);
-        if (rssi > s_strongest_rssi) {
-            s_strongest_rssi = rssi;
-            memcpy(s_strongest_mac, addr, 6);
+        record_seen_device_locked(addr, rssi, name, now_us);
+        if (can_fwd && should_forward_locked(addr, rssi, hash, now_us)) {
+            enqueue_fwd_locked(addr, addr_type, rssi, ad, ad_len);
         }
         taskEXIT_CRITICAL(&s_ble_lock);
 
-        const uint8_t *ad = event->disc.data;
-        const uint8_t ad_len = event->disc.length_data;
-        tracker_on_adv(addr, event->disc.addr.type, rssi, ad, ad_len);
-        size_t pos = 0;
-        while (pos + 2 <= ad_len) {
-            uint8_t flen = ad[pos];
-            if (flen == 0 || pos + 1 + flen > ad_len) break;
-            uint8_t ftype = ad[pos + 1];
-            if (ftype == 0x16 && flen >= 4) { // 16-bit Service Data
-                parse_bthome_v2(addr, rssi, &ad[pos + 2], flen - 1);
-            }
-            pos += 1 + flen;
-        }
+        const char *proto_tag = detect_generic_proto_tag(ad, ad_len);
+        tracker_on_adv(addr, addr_type, rssi, ad, ad_len, proto_tag);
     } else if (event->type == BLE_GAP_EVENT_DISC_COMPLETE) {
         start_ble_scan();
     }
     return 0;
 }
 
+static void flush_ble_forward_batch(void)
+{
+    if (!c5_ha_is_ws_connected()) {
+        taskENTER_CRITICAL(&s_ble_lock);
+        s_fwd_head = 0;
+        s_fwd_tail = 0;
+        s_fwd_count = 0;
+        taskEXIT_CRITICAL(&s_ble_lock);
+        return;
+    }
+
+    fwd_item_t batch[FWD_BATCH_MAX];
+    int n = 0;
+    taskENTER_CRITICAL(&s_ble_lock);
+    while (s_fwd_count > 0 && n < FWD_BATCH_MAX) {
+        batch[n++] = s_fwd_q[s_fwd_head];
+        s_fwd_head = (uint8_t)((s_fwd_head + 1) % FWD_QUEUE_CAP);
+        s_fwd_count--;
+    }
+    taskEXIT_CRITICAL(&s_ble_lock);
+    if (n == 0) {
+        return;
+    }
+
+    size_t pos = 0;
+    pos += (size_t)snprintf(s_batch_json + pos, sizeof(s_batch_json) - pos, "{\"type\":\"ble_adv\",\"advs\":[");
+    static const char k_hex[] = "0123456789abcdef";
+
+    for (int i = 0; i < n && pos + 110 < sizeof(s_batch_json); ++i) {
+        const fwd_item_t *it = &batch[i];
+        char hex[64];
+        for (uint8_t b = 0; b < it->len; ++b) {
+            hex[2 * b] = k_hex[it->data[b] >> 4];
+            hex[2 * b + 1] = k_hex[it->data[b] & 0x0F];
+        }
+        hex[2 * it->len] = '\0';
+
+        pos += (size_t)snprintf(
+            s_batch_json + pos, sizeof(s_batch_json) - pos,
+            "%s[\"%02X:%02X:%02X:%02X:%02X:%02X\",%d,%u,\"%s\"]",
+            i > 0 ? "," : "",
+            it->addr[5], it->addr[4], it->addr[3], it->addr[2], it->addr[1], it->addr[0],
+            (int)it->rssi, (unsigned)it->addr_type, hex);
+    }
+    snprintf(s_batch_json + pos, sizeof(s_batch_json) - pos, "]}");
+
+    if (c5_ha_send_raw_json(s_batch_json)) {
+        s_fwd_total += (uint32_t)n;
+    }
+}
+
+static int cmp_seen_desc(const void *a, const void *b)
+{
+    const seen_dev_t *pa = (const seen_dev_t *)a;
+    const seen_dev_t *pb = (const seen_dev_t *)b;
+    int sa = (int)pa->rssi + (pa->name[0] ? 15 : 0);
+    int sb = (int)pb->rssi + (pb->name[0] ? 15 : 0);
+    return sb - sa;
+}
+
+static void publish_summary_metrics(float dt, uint32_t adv_delta, uint32_t fwd_delta)
+{
+    const int64_t now_us = esp_timer_get_time();
+    const bool ws_ok = c5_ha_is_ws_connected();
+    const uint8_t ch = c5_ha_get_wifi_channel();
+    const char *proxy_state = !ws_ok ? "Standby" : (ch >= 36 ? "Active (5 GHz)" : "Active (2.4 GHz)");
+    c5_ha_set_sensor_text(s_idx_proxy_status, proxy_state, NULL);
+
+    if (dt > 0.1f) {
+        c5_ha_set_sensor_float(s_idx_adv_rate, (float)adv_delta / dt);
+        c5_ha_set_sensor_float(s_idx_fwd_rate, (float)fwd_delta / dt);
+    }
+
+    uint8_t best_mac[6];
+    int8_t best_rssi;
+    char best_name[20];
+    seen_dev_t active_snap[SEEN_DEV_CAP];
+    int active_count = 0;
+
+    taskENTER_CRITICAL(&s_ble_lock);
+    memcpy(best_mac, s_strongest_mac, 6);
+    best_rssi = s_strongest_rssi;
+    snprintf(best_name, sizeof(best_name), "%s", s_strongest_name);
+    s_strongest_rssi = -127;
+    s_strongest_name[0] = '\0';
+
+    for (int i = 0; i < SEEN_DEV_CAP; ++i) {
+        if (s_seen[i].used && (now_us - s_seen[i].last_seen_us) <= SEEN_EXPIRE_US) {
+            active_snap[active_count++] = s_seen[i];
+        }
+    }
+    taskEXIT_CRITICAL(&s_ble_lock);
+
+    if (active_count > 1) {
+        qsort(active_snap, (size_t)active_count, sizeof(seen_dev_t), cmp_seen_desc);
+    }
+
+    char attrs[188];
+    size_t ap = (size_t)snprintf(attrs, sizeof(attrs), "{\"top_devices\":[");
+    int listed = active_count > 5 ? 5 : active_count;
+    for (int i = 0; i < listed; ++i) {
+        const seen_dev_t *d = &active_snap[i];
+        char item[36];
+        if (d->name[0]) {
+            snprintf(item, sizeof(item), "%s\"%.16s (%d dBm)\"",
+                     i > 0 ? "," : "", d->name, (int)d->rssi);
+        } else {
+            snprintf(item, sizeof(item), "%s\"%02X:%02X:%02X:%02X:%02X:%02X (%d)\"",
+                     i > 0 ? "," : "",
+                     d->addr[5], d->addr[4], d->addr[3], d->addr[2], d->addr[1], d->addr[0],
+                     (int)d->rssi);
+        }
+        size_t ilen = strlen(item);
+        if (ap + ilen + 3 >= sizeof(attrs)) {
+            break;
+        }
+        memcpy(attrs + ap, item, ilen);
+        ap += ilen;
+    }
+    snprintf(attrs + ap, sizeof(attrs) - ap, "]}");
+    c5_ha_set_sensor_float_attrs(s_idx_nearby_count, (float)active_count, attrs);
+
+    if (best_rssi > -120) {
+        char dev_str[36];
+        if (best_name[0]) {
+            snprintf(dev_str, sizeof(dev_str), "%s (%02X:%02X)", best_name, best_mac[1], best_mac[0]);
+        } else {
+            snprintf(dev_str, sizeof(dev_str), "%02X:%02X:%02X:%02X:%02X:%02X",
+                     best_mac[5], best_mac[4], best_mac[3], best_mac[2], best_mac[1], best_mac[0]);
+        }
+        c5_ha_set_sensor_text(s_idx_nearest_dev, dev_str, NULL);
+        c5_ha_set_sensor_float(s_idx_nearest_rssi, (float)best_rssi);
+    }
+}
+
 static void start_ble_scan(void)
 {
-    // 50% duty cycle: 200 ms interval (320 * 0.625 ms), 100 ms window (160 * 0.625 ms)
+    // Active scan at 50% duty cycle (100 ms interval, 50 ms window) so HA receives
+    // both primary advertisements and SCAN_RSP device names without starving Wi-Fi.
     struct ble_gap_disc_params params = {
-        .itvl = 320,
-        .window = 160,
+        .itvl = 160,
+        .window = 80,
         .filter_policy = 0,
         .limited = 0,
         .passive = 0,
@@ -209,7 +430,7 @@ static void nimble_on_sync(void)
     if (!c5_ha_is_wifi_connected()) {
         vTaskDelay(pdMS_TO_TICKS(4500));
     }
-    ESP_LOGI(TAG, "NimBLE synced; starting 50%% duty-cycle BLE scan");
+    ESP_LOGI(TAG, "NimBLE synced; starting active BLE proxy scan");
     start_ble_scan();
 }
 
@@ -233,65 +454,46 @@ void app_main(void)
         .role_slug = "ble",
         .friendly_name = "XIAO C5 5G BLE Proxy",
         .model = "XIAO ESP32-C5",
-        .version = "1.1.0",
+        .version = "2.1.0",
         .sta_5g_only = true,
+        .ble_proxy = true,
         .on_http_post = on_http_post,
         .extra_html_panel = tracker_html_panel(),
     };
     ESP_ERROR_CHECK(c5_ha_init(&cfg));
     ESP_ERROR_CHECK(tracker_init());
 
+    s_idx_proxy_status = c5_ha_add_text_sensor("ble_proxy_status", "HA Bluetooth Proxy", "mdi:bluetooth-transfer");
+    s_idx_nearby_count = c5_ha_add_sensor("nearby_ble_devices", "Nearby BLE Devices", NULL, "", 0, "mdi:devices");
     s_idx_adv_rate     = c5_ha_add_sensor("ble_adv_rate", "BLE Adverts per Second", NULL, "adv/s", 1, "mdi:bluetooth-connect");
-    s_idx_nearest_rssi = c5_ha_add_sensor("nearest_ble_rssi", "Nearest Beacon RSSI", "signal_strength", "dBm", 0, "mdi:map-marker-radius");
-    s_idx_peer_count   = c5_ha_add_sensor("bthome_devices", "Discovered BTHome Sensors", NULL, "", 0, "mdi:devices");
-    s_idx_nearest_mac  = c5_ha_add_text_sensor("nearest_ble_mac", "Nearest Beacon MAC", "mdi:cellphone-wireless");
+    s_idx_fwd_rate     = c5_ha_add_sensor("ble_fwd_rate", "BLE Forwarded Rate", NULL, "adv/s", 1, "mdi:upload-network");
+    s_idx_nearest_dev  = c5_ha_add_text_sensor("nearest_ble_device", "Nearest BLE Device", "mdi:radar");
+    s_idx_nearest_rssi = c5_ha_add_sensor("nearest_ble_rssi", "Nearest BLE RSSI", "signal_strength", "dBm", 0, "mdi:map-marker-radius");
 
     ESP_ERROR_CHECK(nimble_port_init());
     ble_hs_cfg.sync_cb = nimble_on_sync;
     nimble_port_freertos_init(nimble_host_task);
 
     uint32_t prev_adv = 0;
+    uint32_t prev_fwd = 0;
     int64_t prev_us = esp_timer_get_time();
 
     for (uint32_t tick = 1;; ++tick) {
-        vTaskDelay(pdMS_TO_TICKS(1000));
-        if (tick % 2 == 0) {
+        vTaskDelay(pdMS_TO_TICKS(250));
+        flush_ble_forward_batch();
+
+        if (tick % 8 == 0) {
             tracker_publish();
         }
-        if (tick % 5 != 0) {
-            continue;
+        if (tick % 20 == 0) {
+            int64_t now_us = esp_timer_get_time();
+            uint32_t cur_adv = s_adv_total;
+            uint32_t cur_fwd = s_fwd_total;
+            float dt = (float)(now_us - prev_us) / 1000000.0f;
+            publish_summary_metrics(dt, cur_adv - prev_adv, cur_fwd - prev_fwd);
+            prev_adv = cur_adv;
+            prev_fwd = cur_fwd;
+            prev_us = now_us;
         }
-        int64_t now_us = esp_timer_get_time();
-        uint32_t cur_adv = s_adv_total;
-        float dt = (float)(now_us - prev_us) / 1000000.0f;
-        if (dt > 0.1f) {
-            c5_ha_set_sensor_float(s_idx_adv_rate, (float)(cur_adv - prev_adv) / dt);
-        }
-        prev_adv = cur_adv;
-        prev_us = now_us;
-
-        uint8_t mac[6];
-        int8_t best_rssi;
-        taskENTER_CRITICAL(&s_ble_lock);
-        memcpy(mac, s_strongest_mac, 6);
-        best_rssi = s_strongest_rssi;
-        s_strongest_rssi = -127;
-        taskEXIT_CRITICAL(&s_ble_lock);
-
-        if (best_rssi > -120) {
-            char mac_str[20];
-            snprintf(mac_str, sizeof(mac_str), "%02X:%02X:%02X:%02X:%02X:%02X",
-                     mac[5], mac[4], mac[3], mac[2], mac[1], mac[0]);
-            c5_ha_set_sensor_text(s_idx_nearest_mac, mac_str, NULL);
-            c5_ha_set_sensor_float(s_idx_nearest_rssi, (float)best_rssi);
-        }
-
-        int active_peers = 0;
-        for (int i = 0; i < MAX_TRACKED_BLE; ++i) {
-            if (s_peers[i].used && (now_us - s_peers[i].last_seen_us) < 120000000LL) {
-                active_peers++;
-            }
-        }
-        c5_ha_set_sensor_float(s_idx_peer_count, (float)active_peers);
     }
 }

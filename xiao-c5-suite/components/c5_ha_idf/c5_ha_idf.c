@@ -238,6 +238,48 @@ static void ws_broadcast_text(const char *json_str)
     }
 }
 
+static int s_ws_raw_inflight = 0;
+
+static void ws_async_raw_broadcast_cb(void *arg)
+{
+    ws_async_broadcast_cb(arg);
+    xSemaphoreTake(s_mtx, portMAX_DELAY);
+    if (s_ws_raw_inflight > 0) {
+        s_ws_raw_inflight--;
+    }
+    xSemaphoreGive(s_mtx);
+}
+
+bool c5_ha_send_raw_json(const char *json_str)
+{
+    if (!s_ws || !json_str || !has_any_ws_fd_slot()) {
+        return false;
+    }
+    xSemaphoreTake(s_mtx, portMAX_DELAY);
+    if (s_ws_raw_inflight >= 4) {
+        xSemaphoreGive(s_mtx);
+        return false;
+    }
+    s_ws_raw_inflight++;
+    xSemaphoreGive(s_mtx);
+
+    char *copy = strdup(json_str);
+    if (!copy) {
+        xSemaphoreTake(s_mtx, portMAX_DELAY);
+        if (s_ws_raw_inflight > 0) s_ws_raw_inflight--;
+        xSemaphoreGive(s_mtx);
+        return false;
+    }
+    if (httpd_queue_work(s_ws, ws_async_raw_broadcast_cb, copy) != ESP_OK) {
+        free(copy);
+        xSemaphoreTake(s_mtx, portMAX_DELAY);
+        if (s_ws_raw_inflight > 0) s_ws_raw_inflight--;
+        xSemaphoreGive(s_mtx);
+        return false;
+    }
+    return true;
+}
+
 static char *build_discovery_json(void)
 {
     cJSON *root = cJSON_CreateObject();
@@ -1087,6 +1129,9 @@ static esp_err_t http_info_handler(httpd_req_t *req)
     cJSON_AddStringToObject(doc, "mac", s_mac_str);
     cJSON_AddNumberToObject(doc, "rssi", c5_ha_get_wifi_rssi());
     cJSON_AddBoolToObject(doc, "connected", c5_ha_is_ws_connected());
+    if (s_cfg.ble_proxy) {
+        cJSON_AddBoolToObject(doc, "ble_proxy", true);
+    }
 
     char *out = cJSON_PrintUnformatted(doc);
     cJSON_Delete(doc);
@@ -1310,13 +1355,25 @@ static esp_err_t http_action_post_handler(httpd_req_t *req)
         r = 0;
     }
     body[r] = '\0';
-    char resp[256] = "OK";
-    esp_err_t err = s_cfg.on_http_post(req->uri, body, resp, sizeof(resp), s_cfg.user_ctx);
-    httpd_resp_set_type(req, "text/plain; charset=utf-8");
+    char *resp = calloc(1, 2048);
+    if (!resp) {
+        httpd_resp_send_500(req);
+        return ESP_ERR_NO_MEM;
+    }
+    strcpy(resp, "OK");
+    esp_err_t err = s_cfg.on_http_post(req->uri, body, resp, 2048, s_cfg.user_ctx);
+    if (resp[0] == '{' || resp[0] == '[') {
+        httpd_resp_set_type(req, "application/json");
+    } else if (resp[0] == '<') {
+        httpd_resp_set_type(req, "text/html; charset=utf-8");
+    } else {
+        httpd_resp_set_type(req, "text/plain; charset=utf-8");
+    }
     if (err != ESP_OK) {
         httpd_resp_set_status(req, "400 Bad Request");
     }
     httpd_resp_sendstr(req, resp);
+    free(resp);
     return ESP_OK;
 }
 

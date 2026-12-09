@@ -220,6 +220,14 @@ class SeeedHACoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     len(self.device.entities))
         self.async_set_updated_data({"entities": self.device.entities})
 
+        if getattr(self.device, "device_info", {}).get("ble_proxy"):
+            try:
+                from .ble_proxy import async_prune_stale_entities
+
+                async_prune_stale_entities(self.hass, self.entry, self.device)
+            except Exception as err:
+                _LOGGER.debug("Failed to prune stale BLE proxy entities: %s", err)
+
     async def _async_update_data(self) -> dict[str, Any]:
         """
         获取最新数据（轮询模式）

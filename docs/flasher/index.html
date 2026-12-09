@@ -769,18 +769,18 @@
                     <div class="card-header">
                         <div class="card-icon">📡</div>
                         <div>
-                            <div class="card-title" data-en="BLE Gateway &amp; Room Presence" data-zh="蓝牙网关与房间定位器">BLE Gateway &amp; Room Presence</div>
+                            <div class="card-title" data-en="5 GHz Bluetooth Proxy &amp; Room Presence" data-zh="5 GHz 蓝牙代理与房间定位">5 GHz Bluetooth Proxy &amp; Room Presence</div>
                             <div class="card-chips">
                                 <span class="card-chip seeed">XIAO ESP32-C5</span>
                                 <span class="card-chip ble">2.4G / 5G Wi-Fi</span>
                             </div>
                         </div>
                     </div>
-                    <p class="card-description" data-en="Reads BTHome BLE sensors and tracks up to 4 personal devices (MAC, Android iBeacon UUID, or iPhone IRK) per room for room-follow lighting." data-zh="读取 BTHome 蓝牙温湿度计，并按房间跟踪最多 4 台随身设备（防丢器 MAC、安卓 UUID 或 iPhone IRK）实现人来灯亮。">
-                        Reads BTHome BLE sensors and tracks up to 4 personal devices (MAC, Android iBeacon UUID, or iPhone IRK) per room for room-follow lighting.
+                    <p class="card-description" data-en="Registers as a native Home Assistant remote Bluetooth scanner over 5 GHz Wi-Fi so HA auto-discovers any supported BLE sensors, beacons, and trackers." data-zh="通过 5 GHz Wi-Fi 注册为 Home Assistant 原生远程蓝牙扫描器，让 HA 自动发现周边各类蓝牙传感器、信标与定位设备。">
+                        Registers as a native Home Assistant remote Bluetooth scanner over 5 GHz Wi-Fi so HA auto-discovers any supported BLE sensors, beacons, and trackers.
                     </p>
                     <div class="card-features">
-                        <span class="feature-tag">BTHome v2</span>
+                        <span class="feature-tag" data-en="Native HA BLE Proxy" data-zh="HA 原生蓝牙代理">Native HA BLE Proxy</span>
                         <span class="feature-tag" data-en="Room Presence" data-zh="房间定位">Room Presence</span>
                         <span class="feature-tag">2.4G / 5G Wi-Fi</span>
                     </div>
@@ -790,13 +790,13 @@
                     <div class="unsupported" data-en="Browser not supported" data-zh="浏览器不支持">Browser not supported</div>
                     <details class="card-drawer">
                         <summary data-en="📖 How to Use" data-zh="📖 使用步骤">📖 How to Use</summary>
-                        <div class="drawer-code" data-en="1. Flash, connect Wi-Fi, plug into a room USB charger, and add in HA.
-2. Nearby BTHome thermometers appear automatically in HA.
-3. For room tracking, open http://<board-IP>/ -> Tracked Devices, enter a shared label and your MAC / UUID / IRK." data-zh="1. 刷入并连网，插在房间充电头上，在 HA「设备与服务」添加。
-2. 房间里的 BTHome 蓝牙传感器会自动上报读数。
-3. 房间定位：打开 http://<板子IP>/，在 Tracked Devices 填入统一标签与设备 MAC / UUID / IRK。">1. Flash, connect Wi-Fi, plug into a room USB charger, and add in HA.
-2. Nearby BTHome thermometers appear automatically in HA.
-3. For room tracking, open http://&lt;board-IP&gt;/ -> Tracked Devices, enter a shared label and your MAC / UUID / IRK.</div>
+                        <div class="drawer-code" data-en="1. Install/upgrade Seeed HA Discovery (v3.13.0+), flash T3, connect 5 GHz Wi-Fi, and add in HA.
+2. Open the T3 device page in HA to view Nearby BLE devices and click Track / Add manual target directly in Controls &amp; Configuration.
+3. HA-supported BLE sensors also appear automatically under Settings -> Devices &amp; services -> Discovered." data-zh="1. 安装或升级 Seeed HA Discovery（v3.13.0+），刷入 T3 并连 5 GHz Wi-Fi，在 HA「设备与服务」添加。
+2. 直接在 T3 设备页的 Controls / Configuration 卡片查看附近蓝牙下拉框、点选或手动添加追踪目标。
+3. HA 支持的蓝牙传感器也会自动出现在「设置 → 设备与服务 → 已发现」。">1. Install/upgrade Seeed HA Discovery (v3.13.0+), flash T3, connect 5 GHz Wi-Fi, and add in HA.
+2. Open the T3 device page in HA to view Nearby BLE devices and click Track / Add manual target directly in Controls &amp; Configuration.
+3. HA-supported BLE sensors also appear automatically under Settings -> Devices &amp; services -> Discovered.</div>
                     </details>
                 </div>
 

@@ -14,13 +14,13 @@ esp_err_t tracker_init(void);
 
 // Called from the NimBLE GAP discovery callback for every advertisement.
 void tracker_on_adv(const uint8_t addr_le[6], uint8_t addr_type, int8_t rssi,
-                    const uint8_t *ad, uint8_t ad_len);
+                    const uint8_t *ad, uint8_t ad_len, const char *proto_tag);
 
 // Publishes smoothed RSSI of each target; call periodically from a normal task.
 void tracker_publish(void);
 
-// Settings form rendered into the device status page.
+// Settings form and live nearby BLE scanner rendered into the device status page.
 const char *tracker_html_panel(void);
 
-// Handles the settings form POST (application/x-www-form-urlencoded).
+// Handles both live scan JSON queries (scan=1) and tracked-device form POSTs.
 esp_err_t tracker_handle_post(const char *body, char *resp, size_t resp_cap);

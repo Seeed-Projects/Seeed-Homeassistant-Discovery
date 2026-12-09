@@ -61,6 +61,7 @@ from .const import (
     MSG_TYPE_IR_TOUCH_STATUS_REQUEST,
     MSG_TYPE_IR_TOUCH_STATUS_RESULT,
     MSG_TYPE_IR_GESTURE,
+    MSG_TYPE_BLE_ADV,
     HEARTBEAT_INTERVAL,
     RECONNECT_INTERVAL,
     DEFAULT_HTTP_PORT,
@@ -126,6 +127,8 @@ class SeeedHADevice:
         self._infrared_gesture_callbacks: list[
             Callable[[str], Any]
         ] = []
+        # Raw BLE advertisement batch callbacks for remote Bluetooth proxy nodes
+        self._ble_adv_callbacks: list[Callable[[dict[str, Any]], None]] = []
 
         # 设备上报的实体数据
         # 格式: {entity_id: {type, name, state, unit, ...}}
@@ -259,6 +262,19 @@ class SeeedHADevice:
             """Remove the infrared gesture callback."""
             if callback in self._infrared_gesture_callbacks:
                 self._infrared_gesture_callbacks.remove(callback)
+
+        return remove_callback
+
+    def add_ble_adv_callback(
+        self, callback: Callable[[dict[str, Any]], None]
+    ) -> Callable[[], None]:
+        """Register a callback for forwarded raw BLE advertisement batches."""
+        self._ble_adv_callbacks.append(callback)
+
+        def remove_callback() -> None:
+            """Remove the BLE advertisement callback."""
+            if callback in self._ble_adv_callbacks:
+                self._ble_adv_callbacks.remove(callback)
 
         return remove_callback
 
@@ -466,6 +482,14 @@ class SeeedHADevice:
             data: 解析后的 JSON 数据
         """
         msg_type = data.get("type")
+        if msg_type == MSG_TYPE_BLE_ADV:
+            for callback in tuple(self._ble_adv_callbacks):
+                try:
+                    callback(data)
+                except Exception as err:
+                    _LOGGER.error("BLE advertisement callback error: %s", err)
+            return
+
         # 收到消息 | Received message
         _LOGGER.debug("Received message: type=%s, data=%s", msg_type, data)
 
@@ -515,6 +539,9 @@ class SeeedHADevice:
 
             # 收到实体发现 | Received entity discovery
             _LOGGER.info("Received entity discovery: %d entities", len(entities))
+
+            if self._device_info.get("ble_proxy"):
+                self._entities = {}
 
             for entity in entities:
                 entity_id = entity.get("id")

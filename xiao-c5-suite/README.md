@@ -9,7 +9,7 @@ Each XIAO ESP32-C5 runs one firmware role. Choose the role by use case, then fol
 | -------- | ------- | -------------------- |
 | [T1](#t1-wireless-zigbee-gateway) | Connect Zigbee buttons, sensors, and switches to Home Assistant (HA) | Connect C5 to Wi-Fi, add it to HA, then enable Zigbee pairing |
 | [T2](#t2-usb-thread-border-stick) | Add Thread support to your HA host over USB | Plug into the HA host, select the serial port in OpenThread Border Router, then add Matter over Thread devices via phone |
-| [T3](#t3-bluetooth-sensors-and-room-presence) | Read Bluetooth sensors or compare Bluetooth signal strength across rooms | Connect C5 to Wi-Fi, add it to HA, and receive BTHome broadcasts or register personal devices |
+| [T3](#t3-5-ghz-bluetooth-proxy-and-room-presence) | Extend native HA Bluetooth reception and room presence over 5 GHz Wi-Fi | Upgrade Seeed HA Discovery (v3.13.0+), connect C5 to Wi-Fi, add it to HA, and inspect or track BLE devices directly from the device page controls |
 | [T4](#t4-wireless-thread-border-router) | Bridge a Thread network to your home LAN over Wi-Fi | Connect C5 to Wi-Fi, add it to HA, and join your home Thread network via the onboard web page |
 | [T5](#t5-wireless-bridge-and-companion-button) | Build a wireless remote button for HA using two C5 boards | Connect the bridge to 5 GHz Wi-Fi; the companion button finds the bridge automatically on power-up |
 | [T6](#t6-zigbee-repeater) | Extend the coverage of an existing Zigbee network | Enable pairing on your existing Zigbee gateway, then power on the repeater board |
@@ -119,12 +119,30 @@ Available gestures depend on the button model and its firmware. Once all devices
 
    ![Home Assistant Matter light device page after pairing](assets/ha-matter-light-device.png)
 
-### T3 Bluetooth Sensors and Room Presence
+### T3 5 GHz Bluetooth Proxy and Room Presence
 
-1. **Connect C5**. Flash T3, connect to Wi-Fi, and add `XIAO C5 5G BLE Proxy` in HA. For multi-room tracking, place one board in each room and name each after its room.
-2. **Add Bluetooth sensors**. Place a sensor that emits **unencrypted BTHome broadcasts** near T3 and wait for its next broadcast. Open the T3 device page to check **Discovered BTHome Sensors** along with its temperature, humidity, battery, and other entities. Which readings appear depends on the fields broadcast by that sensor. These sensors connect via passive broadcast.
-3. **Configure room presence**. Click **Visit** on the T3 device page and locate **Tracked Devices (Room Presence)**. Enter a memorable shared name on the left such as `phone`, and enter the personal device's fixed Bluetooth MAC, iBeacon UUID, or 32-character hex Identity Resolving Key (IRK) for iPhone / Apple Watch on the right. For Android testing, enable **Manage sensors → BLE Transmitter** in the HA Companion app and copy its UUID. Use the exact same name and identifier on every room's T3, then click **Save Tracked Devices** to reboot the board.
-4. **Verify room presence**. Walk between rooms with the tracked device and compare **Tracked phone RSSI** across your T3 nodes. Values closer to zero indicate a stronger signal at that node. A node reports `-100 dBm` after not hearing broadcasts for a period of time. To drive automations from room presence, see the [room presence sensor template](home-assistant/room_presence_template.yaml) and [room-follow blueprint](home-assistant/blueprint_room_follow.yaml), filling in your actual per-room entity IDs.
+**Prerequisites** — Make sure the included black patch antenna is snapped onto the C5, Home Assistant's built-in **Bluetooth** integration is enabled, and **`Seeed HA Discovery` v3.13.0 or later** is installed. T3 streams raw nearby BLE advertisements to HA over 5 GHz Wi-Fi and exposes native **Controls** and **Configuration** cards directly on the HA device page so you can browse nearby devices and manage tracking without external portals. A single board extends Bluetooth coverage to one area; place 1 C5 per target room for multi-room presence detection.
+
+1. **Flash T3, connect Wi-Fi, and add to HA**.
+   - Find **T3 · 5 GHz Bluetooth Proxy & Room Presence** on the Web Flasher and click **Install & Configure** (check **Erase device** when switching roles), then connect to your home Wi-Fi in the auto-opened **Configure Wi-Fi** dialog (**5 GHz** is preferred to stay cleanly separated from 2.4 GHz Bluetooth).
+   - Claim the discovered **`XIAO C5 5G BLE Proxy`** under **Settings → Devices & services** in HA (rename each node by room when deploying multiple boards, e.g., `Living C5 BLE`, `Study C5 BLE`), then plug the board into a USB wall charger in the target room.
+2. **Verify operational status on the device page**.
+   - Open the **`XIAO C5 5G BLE Proxy`** device page and wait about 5 seconds to verify that its 6 universal status entities update normally:
+     - **HA Bluetooth Proxy**: shows `Active (5 GHz)` (or `Active (2.4 GHz)`), confirming live BLE advertisement forwarding to HA
+     - **Nearby BLE Devices**: total unique BLE devices heard in the last 60 seconds (also inspects `top_devices` under **Developer tools → States** for the strongest nearby list)
+     - **BLE Adverts per Second** / **BLE Forwarded Rate**: total BLE advertisements heard per second and deduplicated rate forwarded into HA
+     - **Nearest BLE Device** / **Nearest BLE RSSI**: advertised name or MAC address and signal strength of the closest BLE device in the last 5 seconds
+3. **Inspect and track Bluetooth devices directly on the device page**.
+   - The **`XIAO C5 5G BLE Proxy`** device page now provides built-in **Controls** and **Configuration** cards (full tabular view is also available under `Device info` → **`Seeed HA Discovery`** → **`Configure`**):
+     - **Browse and one-click track nearby devices (Controls)**: open the **`Nearby BLE devices`** dropdown to view discovered nearby BLE devices, click **`Refresh nearby BLE`** anytime to pull the latest scan, select a target, and click **`Track selected BLE device`** (leave the label blank to auto-generate one).
+     - **Manual ID entry (Configuration)**: enter a short alphanumeric label in **`Tracking label`** (e.g., `phone`), paste a MAC (`AA:BB:CC:DD:EE:FF`), hyphenated iBeacon UUID, or 32-hex IRK into **`Manual BLE ID (MAC / UUID / IRK)`**, and click **`Add manual BLE target`**.
+     - **Inspect or remove tracked targets (Configuration)**: inspect **`Tracked BLE targets`** to verify active targets on the node, and select one and click **`Remove tracked BLE target`** to stop tracking.
+   - After saving tracking changes, the board restarts and adds **`Tracked <label> RSSI`** on the device page within ~10 seconds (up to 4 targets per board; for HA-supported Bluetooth sensors, open **Settings → Devices & services → Discovered** and click **Add**).
+
+   ![Controls, Sensors, and Configuration cards on the T3 Bluetooth proxy page in Home Assistant](assets/ha-t3-ble-proxy-controls.jpg)
+
+4. **Advanced: Multi-room presence and room-follow lighting (Optional)**.
+   - Deploy 1 T3 per room using the same tracking label for the same personal device across rooms. Open the [room presence sensor template](home-assistant/room_presence_template.yaml) in this repository, replace each room's `Tracked <label> RSSI` entity ID under `rooms`, reload HA templates, and copy the [room-follow blueprint](home-assistant/blueprint_room_follow.yaml) to `config/blueprints/automation/seeed/` in HA to enable room-follow lighting.
 
 ### T4 Wireless Thread Border Router
 

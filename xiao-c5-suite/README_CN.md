@@ -9,7 +9,7 @@
 | -------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------ |
 | [T1](#t1-无线-zigbee-网关)       | 把 Zigbee 按钮、传感器和开关接入 Home Assistant（HA） | C5 连 Wi-Fi 后添加到 HA，再开放 Zigbee 入网                                                |
 | [T2](#t2-usb-thread-接收棒)      | 通过 USB 为 HA 主机接入 Thread                        | 接到 HA 主机，在 OpenThread Border Router 中选择串口，再用手机添加 Matter over Thread 设备 |
-| [T3](#t3-蓝牙传感器与房间定位)   | 读取蓝牙传感器，或比较各房间收到的蓝牙信号            | C5 连 Wi-Fi 后添加到 HA，接收 BTHome 广播或登记随身设备                                    |
+| [T3](#t3-5-ghz-蓝牙代理与房间定位) | 通过 5 GHz Wi-Fi 为 HA 扩展原生蓝牙接收与多房间定位   | 升级 Seeed HA Discovery（v3.13.0+），C5 连 Wi-Fi 添加到 HA 后直接在设备页控制区查看与追踪蓝牙设备 |
 | [T4](#t4-无线-thread-边界路由器) | 通过 Wi-Fi 把 Thread 网络连到家里的局域网             | C5 连 Wi-Fi 后添加到 HA，通过板载网页加入家庭 Thread 网络                                  |
 | [T5](#t5-无线接收桥与配套按钮)   | 用两块 C5 做一个接入 HA 的无线遥控按钮                | 接收桥连 5 GHz Wi-Fi，配套按钮上电后自动寻找接收桥                                         |
 | [T6](#t6-zigbee-中继)            | 延伸现有 Zigbee 网络的覆盖范围                        | 在现有 Zigbee 网关开放入网，给中继板供电                                                   |
@@ -119,12 +119,30 @@ python3 -m http.server --bind 127.0.0.1 --directory docs 8090
 
    ![绑定完成后的 Home Assistant Matter 灯具设备控制页](assets/ha-matter-light-device.png)
 
-### T3 蓝牙传感器与房间定位
+### T3 5 GHz 蓝牙代理与房间定位
 
-1. **接入 C5**。烧录 T3 后连接 Wi-Fi，在 HA 添加 `XIAO C5 5G BLE Proxy`。多房间使用时，每个房间放一块并按房间命名。
-2. **接入蓝牙传感器**。把支持**未加密 BTHome 广播**的传感器放到 T3 附近，等待下一次广播。打开 T3 设备页，查看 **Discovered BTHome Sensors** 和该传感器的温度、湿度、电量等实体。哪些读数会出现，取决于传感器实际广播的字段。这类传感器靠广播接入。
-3. **配置房间定位**。在 T3 设备页点 **访问（Visit）**，找到 **Tracked Devices (Room Presence)**。左边填同一个便于记忆的名称，如 `phone`，右边填随身设备的固定蓝牙 MAC、iBeacon UUID，或 iPhone / Apple Watch 的 32 个十六进制字符身份密钥（IRK）。安卓测试时，可在 HA 伴侣应用的 **管理传感器 → BLE Transmitter** 打开发射并复制 UUID。每个房间的 T3 用相同的名称和设备标识，点击 **Save Tracked Devices** 后板子会重启。
-4. **验证定位**。带着被跟踪设备到不同房间，比较各台 T3 的 **Tracked phone RSSI**。数值越接近零，表示这台 T3 收到的信号越强。某台 T3 一段时间收不到广播时会显示 `-100 dBm`。要用房间结果触发自动化，可参考[房间位置传感器模板](home-assistant/room_presence_template.yaml)和[房间联动蓝图](home-assistant/blueprint_room_follow.yaml)，将模板里的实体填写为各房间的实际实体 ID。
+**准备**　确认 C5 板载黑色贴片天线已扣紧，HA 已启用内置 **Bluetooth（蓝牙）** 集成，且已安装或升级 **`Seeed HA Discovery` v3.13.0 及以上版本**。T3 在 5 GHz Wi-Fi 上把周边原始蓝牙广播实时转发给 HA，并直接在 HA 设备页长出 **Controls** 与 **Configuration** 控件卡片，免去外部网页直接完成周边查看与追踪登记。单块即可扩展一个区域的蓝牙覆盖；多房间定位时在每个目标房间放置 1 块 C5。
+
+1. **刷入 T3、连网并添加到 HA**。
+   - 在网页烧录器找到 **T3 · 5 GHz 蓝牙代理与房间定位** 点击 **安装并配网**（切换用途时勾选 **Erase device**），在自动弹出的 **Configure Wi-Fi** 中连接家庭 Wi-Fi（优先选 **5 GHz** 频段，与 2.4 GHz 蓝牙互不干扰）。
+   - 在 HA 的 **设置 → 设备与服务** 认领发现的 **`XIAO C5 5G BLE Proxy`**（多房间部署时建议按房间命名，如 `Living C5 BLE`、`Study C5 BLE`），随后将板子插到目标房间的 USB 充电头上。
+2. **在设备页确认运行状态**。
+   - 打开 **`XIAO C5 5G BLE Proxy`** 设备页，等待约 5 秒确认 6 个通用状态实体正常刷新：
+     - **HA Bluetooth Proxy**：显示 `Active (5 GHz)`（或 `Active (2.4 GHz)`），表示正在向 HA 实时转发蓝牙广播
+     - **Nearby BLE Devices**：过去 60 秒内监听到的周边蓝牙设备总数（在 **开发者工具 → 状态** 的 `top_devices` 属性中也可查看信号最强的设备清单）
+     - **BLE Adverts per Second** / **BLE Forwarded Rate**：每秒收到的蓝牙广播数与已去重转发给 HA 的速率
+     - **Nearest BLE Device** / **Nearest BLE RSSI**：过去 5 秒内离 C5 最近的蓝牙设备名称或地址及信号强度
+3. **在设备页直接管理与追踪蓝牙设备**。
+   - **`XIAO C5 5G BLE Proxy`** 设备页现自带 **Controls** 与 **Configuration** 卡片（也可在左侧 `Device info` → **`Seeed HA Discovery`** → **`配置`** 查看完整表格清单）：
+     - **查看并一键追踪周边设备（Controls）**：点开 **`Nearby BLE devices`** 下拉框直接浏览周围扫到的蓝牙设备，点 **`Refresh nearby BLE`** 随时刷新清单；选中目标后直接点击 **`Track selected BLE device`** 即可加入追踪（留空代号时自动生成默认代号）。
+     - **手动输入 ID 追踪（Configuration）**：在 **`Tracking label`** 输入框填写简短英文代号（如 `phone`），在 **`Manual BLE ID (MAC / UUID / IRK)`** 输入框填写设备 MAC（`AA:BB:CC:DD:EE:FF`）、带短横线的 iBeacon UUID 或 32 位十六进制 IRK，点击 **`Add manual BLE target`** 即可保存。
+     - **查看或移除追踪目标（Configuration）**：通过 **`Tracked BLE targets`** 下拉框确认当前已追踪的目标列表，选中后点 **`Remove tracked BLE target`** 即可取消追踪。
+   - 保存追踪设置后，板子保存配置并自动重启，约 10 秒后 HA 设备页会自动新增 **`Tracked <代号> RSSI`** 实体（每块 T3 最多同时追踪 4 台设备；若要接入 HA 原生支持的蓝牙传感器，前往 **设置 → 设备与服务** 的 **「已发现（Discovered）」** 中点击 **添加** 即可接入）。
+
+   ![Home Assistant 中 T3 蓝牙代理的 Controls、Sensors 与 Configuration 控制页](assets/ha-t3-ble-proxy-controls.jpg)
+
+4. **进阶：多房间定位与人来灯亮（可选）**。
+   - 在每个房间部署 1 块 T3，并使用上面相同的追踪代号追踪同一台随身设备。打开仓库中的[房间位置传感器模板](home-assistant/room_presence_template.yaml)，把 `rooms` 里的实体 ID 替换成各房间实际的 `Tracked <代号> RSSI` 实体 ID 后重载 HA 模板；再将[房间联动蓝图](home-assistant/blueprint_room_follow.yaml)复制到 HA 的 `config/blueprints/automation/seeed/` 目录并新建自动化即可启用人来灯亮。
 
 ### T4 无线 Thread 边界路由器
 

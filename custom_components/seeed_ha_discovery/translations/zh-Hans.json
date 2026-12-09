@@ -55,6 +55,49 @@
           "ble_subscribed_entities": "订阅的实体（最多 16 个）"
         }
       },
+      "ble_proxy": {
+        "title": "配置蓝牙代理与追踪",
+        "description": "在 Seeed HA Discovery 内管理 **{device_name}**。\n\n已追踪设备（{tracked_count}/{max_tracked}）：\n{tracked_list}",
+        "menu_options": {
+          "ble_nearby": "查看附近蓝牙设备",
+          "ble_track_nearby": "从附近设备中添加追踪",
+          "ble_track_manual": "手动输入设备 ID 追踪",
+          "ble_untrack": "停止追踪设备",
+          "ble_update_firmware": "升级固件以启用追踪管理",
+          "wifi_entities": "配置实体订阅"
+        }
+      },
+      "ble_nearby": {
+        "title": "附近蓝牙设备（{count}）",
+        "description": "HA 支持的蓝牙传感器会出现在 **设置 → 设备与服务 →「已发现」**，点 **添加** 即可接入。\n\n{table}"
+      },
+      "ble_track_nearby": {
+        "title": "从附近设备中添加追踪",
+        "description": "选择附近设备并指定简短代号。保存后节点会自动重启，并在设备页生成 `Tracked <代号> RSSI` 实体。",
+        "data": {
+          "target": "选择附近蓝牙设备",
+          "label": "设备代号（可选，小写英文或数字）"
+        }
+      },
+      "ble_track_manual": {
+        "title": "手动输入设备 ID 追踪",
+        "description": "填入代号和设备 MAC（`AA:BB:CC:DD:EE:FF`）、iBeacon UUID（`xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx`）或 32 位十六进制 IRK。保存后节点会自动重启。",
+        "data": {
+          "label": "设备代号（例如 phone）",
+          "device_id": "MAC / iBeacon UUID / IRK"
+        }
+      },
+      "ble_untrack": {
+        "title": "停止追踪设备",
+        "description": "勾选要移除的追踪目标，保存后节点会自动重启。",
+        "data": {
+          "remove_labels": "要停止追踪的设备"
+        }
+      },
+      "ble_update_firmware": {
+        "title": "需要升级 T3 固件",
+        "description": "**{device_name}** 当前固件版本为 `{current_version}`。请通过网页烧录器将 T3 固件升级至 `v2.1.0` 或更高版本，即可直接在 Home Assistant 内管理追踪设备。"
+      },
       "ir": {
         "title": "配置 IR Mate",
         "description": "在 Seeed HA Discovery 内管理 **{device_name}**。\n\n遥控设备：**{appliance_count}** · 保存在 Home Assistant 的已学习命令：**{learned_count}** · 触摸配置版本：**{revision}/{device_revision}**",
@@ -125,13 +168,21 @@
       }
     },
     "error": {
+      "cannot_connect": "连接设备失败，请检查网络连接后重试。",
+      "invalid_label": "请输入包含英文或数字的代号（最多 16 个字符）。",
+      "invalid_device_id": "请输入有效的 MAC 地址、带短横线的 iBeacon UUID 或 32 位十六进制 IRK。",
+      "duplicate_label": "已存在相同代号的追踪设备。",
+      "tracking_full": "当前节点最多支持同时追踪 4 台设备。",
       "ir_operation_failed": "IR Mate 操作失败，请检查设备连接后重试。",
       "ir_learning_failed": "没有学习到有效红外信号，请将原遥控器对准 IR Mate 后重试。"
     },
     "abort": {
       "ble_not_supported": "BLE 设备不支持实体订阅，此功能仅适用于 WiFi 设备。",
       "ble_control_not_supported": "此 BLE 设备不支持双向通信。实体订阅需要启用了 GATT 控制服务的设备。",
-      "ir_not_available": "该设备不提供 IR Mate 管理功能。"
+      "ir_not_available": "该设备不提供 IR Mate 管理功能。",
+      "ble_tracking_full": "当前节点已追踪满 4 台设备，请先移除旧目标再添加。",
+      "no_nearby_ble_devices": "暂未扫描到附近的蓝牙设备，请等待几秒后重试。",
+      "ble_proxy_not_available": "该设备不提供蓝牙代理管理功能。"
     }
   }
 }

@@ -14,6 +14,7 @@ _DIRECT_ENTITY_PLATFORMS = {
     "camera": "camera",
 }
 _INFRARED_PLATFORMS = {"sensor", "remote", "select", "climate", "button"}
+_BLE_PROXY_PLATFORMS = {"sensor", "select", "button", "text"}
 
 
 def wifi_platforms_for_device(
@@ -40,6 +41,9 @@ def wifi_platforms_for_device(
 
     if {"emitter", "receiver"}.issubset(infrared_roles):
         selected.update(_INFRARED_PLATFORMS)
+
+    if device_info.get("ble_proxy"):
+        selected.update(_BLE_PROXY_PLATFORMS)
 
     if "zigbee_devices" in entities:
         selected.add("event")
