@@ -68,6 +68,7 @@ async def async_setup_entry(
         )
 
     added = False
+    thread_added = False
 
     def add_if_supported() -> None:
         """Create the learn buttons once an IR manager is available."""
@@ -89,12 +90,25 @@ async def async_setup_entry(
         async_add_entities(entities)
         added = True
 
+    def add_thread_if_supported() -> None:
+        """Create the Thread join button once Thread OTBR entities are reported."""
+        nonlocal thread_added
+        if thread_added:
+            return
+        entities = getattr(coordinator.device, "entities", None) or {}
+        if not {"thread_role", "thread_network"}.issubset(entities.keys()):
+            return
+        async_add_entities([SeeedThreadJoinPreferredButton(coordinator, entry)])
+        thread_added = True
+
     add_if_supported()
+    add_thread_if_supported()
 
     @callback
     def handle_discovery(_data: dict[str, Any]) -> None:
-        """Create the learn buttons when IR support is reported later."""
+        """Create dynamic buttons when IR or Thread OTBR support is reported later."""
         add_if_supported()
+        add_thread_if_supported()
 
     coordinator.device.add_discovery_callback(handle_discovery)
 
@@ -476,3 +490,63 @@ class SeeedBLERemoveTrackedButton(_SeeedBLEProxyButton):
     async def async_press(self) -> None:
         """Remove the selected target from the T3 node."""
         await self._manager.async_remove_selected_target()
+
+
+class SeeedThreadJoinPreferredButton(CoordinatorEntity, ButtonEntity):
+    """Push HA's preferred Thread dataset to a T4 wireless OTBR node."""
+
+    _attr_has_entity_name = True
+    _attr_name = "Join HA Preferred Thread network"
+    _attr_icon = "mdi:lan-connect"
+
+    def __init__(
+        self,
+        coordinator: SeeedHACoordinator,
+        entry: ConfigEntry,
+    ) -> None:
+        """Initialize the Thread preferred-network join button."""
+        super().__init__(coordinator)
+        self._entry = entry
+        device_id = entry.data.get(CONF_DEVICE_ID, "")
+        self._attr_unique_id = f"{device_id}_thread_join_preferred"
+
+    @property
+    def available(self) -> bool:
+        """Applying a Thread dataset requires the OTBR node to be reachable."""
+        return self.coordinator.device.connected
+
+    @property
+    def device_info(self) -> DeviceInfo:
+        """Attach button to the parent T4 device card."""
+        return build_wifi_device_info(self.coordinator, self._entry)
+
+    async def async_press(self) -> None:
+        """Read HA's preferred Thread dataset TLV and submit it to T4 /action."""
+        import aiohttp
+        from homeassistant.components.thread import async_get_preferred_dataset
+        from homeassistant.helpers.aiohttp_client import async_get_clientsession
+
+        tlv = await async_get_preferred_dataset(self.hass)
+        if not tlv:
+            raise HomeAssistantError(
+                "No preferred Thread network dataset found in Home Assistant."
+            )
+
+        host = str(self._entry.data.get("host", "")).strip()
+        if not host:
+            raise HomeAssistantError("Device host is unavailable.")
+
+        session = async_get_clientsession(self.hass)
+        url = f"http://{host}/action"
+        timeout = aiohttp.ClientTimeout(total=10)
+        try:
+            async with session.post(url, data={"tlv": tlv}, timeout=timeout) as resp:
+                if resp.status >= 400:
+                    text = (await resp.text()).strip()
+                    raise HomeAssistantError(
+                        f"Failed to apply Thread dataset: {text or resp.status}"
+                    )
+        except aiohttp.ClientError as err:
+            raise HomeAssistantError(
+                f"Failed to contact T4 OTBR device at {host}: {err}"
+            ) from err

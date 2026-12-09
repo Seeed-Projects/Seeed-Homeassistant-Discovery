@@ -106,6 +106,17 @@ class WiFiPlatformsForDeviceTest(unittest.TestCase):
             ["sensor", "select", "button", "text"],
         )
 
+    def test_thread_otbr_loads_button_platform_for_preferred_join(self) -> None:
+        entities = {
+            "thread_role": {"type": "sensor"},
+            "thread_network": {"type": "sensor"},
+        }
+
+        self.assertEqual(
+            PLATFORMS.wifi_platforms_for_device(entities, {"model": "XIAO ESP32-C5"}),
+            ["sensor", "button"],
+        )
+
 
 if __name__ == "__main__":
     unittest.main()
