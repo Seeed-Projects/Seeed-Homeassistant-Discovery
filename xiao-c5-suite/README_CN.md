@@ -216,9 +216,10 @@ python3 -m http.server --bind 127.0.0.1 --directory docs 8090
 
 ### T8 Wi-Fi 走动检测
 
-1. **接入并摆放 C5**。烧录 T8、连接 Wi-Fi 后，在 HA 添加 `XIAO C5 Wi-Fi Wave Motion`。把 C5 放到房间另一端，让路由器到 C5 之间经过常走动的区域。
+1. **接入并摆放 C5**。烧录 T8（从其他角色切换时在烧录弹窗勾选 `Erase device`）、连接家庭 2.4 GHz 或 5 GHz Wi-Fi 后，在 HA 添加 `XIAO C5 Wi-Fi Wave Motion`。把 C5 放到房间另一端，让路由器到 C5 之间经过常走动的区域。
 2. **校准空房间**。让房间保持安静，在 HA 设备页等待 **Room Wave Status** 从 `calibrating` 变为 `clear`。如果一直停在校准状态，查看 **CSI Sample Rate**。采样持续偏低时，先把 C5 移到离路由器更近的位置重测。需要重新校准时，点 **Recalibrate Baseline**，并保持房间安静。
 3. **走动测试**。人在检测区域走几步，观察 **Room Wave Status** 是否变为 `moving`、**Wi-Fi Motion** 是否变为 `1`，以及 **Movement Score** 是否上升。房间恢复安静后，等状态回到 `clear`。
+   ![T8 Wi-Fi 走动检测设备页与活动状态切换实测截图](assets/ha-t8-csi-motion.png)
 4. **用于自动化**。可以用 **Wi-Fi Motion** 变为 `1` 触发开灯。需要识别长时间静坐时，可搭配 [T3 房间定位](#t3-蓝牙传感器与房间定位)，综合走动与随身设备信息。
 
 ### T9 无线频谱扫描

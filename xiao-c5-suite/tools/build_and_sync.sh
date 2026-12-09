@@ -45,7 +45,7 @@ ROLES=(
   "T5_ESPNOW_5G_Bridge|$IDF_CACHE/t5-espnow/firmware.factory.bin|XIAO C5 5G ESP-NOW Bridge|20|seeed_ha_discovery|1.1.4"
   "T6_Zigbee_Repeater|$IDF_CACHE/t6-zbrep/firmware.factory.bin|XIAO C5 Zigbee 3.0 Range Extender|0|"
   "T7_Thread_Repeater|$IDF_CACHE/t7-threp/firmware.factory.bin|XIAO C5 Thread Range Extender|20|seeed_ha_discovery|1.1.0"
-  "T8_WiFi_CSI_Motion|$IDF_CACHE/t8-csi/firmware.factory.bin|XIAO C5 Sensorless Wi-Fi Wave Motion|20|seeed_ha_discovery|1.0.3"
+  "T8_WiFi_CSI_Motion|$IDF_CACHE/t8-csi/firmware.factory.bin|XIAO C5 Sensorless Wi-Fi Wave Motion|20|seeed_ha_discovery|1.0.4"
   "T9_RF_Spectrum_Doctor|$IDF_CACHE/t9-spectrum/firmware.factory.bin|XIAO C5 Dual-Band RF Spectrum Doctor|20|seeed_ha_discovery|1.0.2"
   "ESPNOW_5G_Button|$IDF_CACHE/espnow-btn/firmware.factory.bin|XIAO C5 5G ESP-NOW Wireless Button|0||1.1.1"
 )

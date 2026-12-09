@@ -216,9 +216,10 @@ On first boot with no saved external credentials, T4 forms a standalone `XIAO-C5
 
 ### T8 Wi-Fi Motion Detection
 
-1. **Connect and place C5**. Flash T8, connect to Wi-Fi, and add `XIAO C5 Wi-Fi Wave Motion` in HA. Place the C5 on the opposite side of the room so the path between your router and the C5 crosses the main walking area.
+1. **Connect and place C5**. Flash T8 (check `Erase device` in the flash dialog when switching from another role), connect to your 2.4 GHz or 5 GHz Wi-Fi, and add `XIAO C5 Wi-Fi Wave Motion` in HA. Place the C5 on the opposite side of the room so the path between your router and the C5 crosses the main walking area.
 2. **Calibrate the empty room**. Keep the room still and wait on the HA device page for **Room Wave Status** to change from `calibrating` to `clear`. If it stays in calibrating, inspect **CSI Sample Rate**; if the sample rate stays low, move the C5 closer to the router and retry. To recalibrate later, toggle **Recalibrate Baseline** and keep the room still.
 3. **Test walking detection**. Walk a few steps through the detection area and watch **Room Wave Status** change to `moving`, **Wi-Fi Motion** flip to `1`, and **Movement Score** rise. Once the room is still again, wait for the status to return to `clear`.
+   ![T8 Wi-Fi wave motion device page showing moving and clear transitions](assets/ha-t8-csi-motion.png)
 4. **Use in automations**. Trigger lights when **Wi-Fi Motion** changes to `1`. To keep lights on during prolonged still sitting, combine with [T3 room presence](#t3-bluetooth-sensors-and-room-presence) using both motion and personal device signals.
 
 ### T9 RF Spectrum Scanner
