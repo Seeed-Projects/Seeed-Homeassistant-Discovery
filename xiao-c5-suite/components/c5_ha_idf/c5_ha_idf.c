@@ -1665,14 +1665,14 @@ static void improv_handle_rpc(const uint8_t *data, uint8_t len)
     } else if (cmd == 0x04 && !s_cfg.skip_wifi) {
         xEventGroupWaitBits(s_wifi_ev, C5_WIFI_BIT_READY, pdFALSE, pdFALSE, pdMS_TO_TICKS(5000));
         if (s_scanning) {
-            xEventGroupWaitBits(s_wifi_ev, C5_WIFI_BIT_SCAN_DONE, pdFALSE, pdFALSE, pdMS_TO_TICKS(7000));
+            xEventGroupWaitBits(s_wifi_ev, C5_WIFI_BIT_SCAN_DONE, pdFALSE, pdFALSE, pdMS_TO_TICKS(9500));
         }
         if (s_scan_count == 0) {
             start_fast_scan_async(false);
-            xEventGroupWaitBits(s_wifi_ev, C5_WIFI_BIT_SCAN_DONE, pdFALSE, pdFALSE, pdMS_TO_TICKS(6500));
+            xEventGroupWaitBits(s_wifi_ev, C5_WIFI_BIT_SCAN_DONE, pdFALSE, pdFALSE, pdMS_TO_TICKS(9500));
         } else if ((esp_timer_get_time() - s_scan_ts_us) > 45000000LL) {
             start_fast_scan_async(false);
-            xEventGroupWaitBits(s_wifi_ev, C5_WIFI_BIT_SCAN_DONE, pdFALSE, pdFALSE, pdMS_TO_TICKS(6500));
+            xEventGroupWaitBits(s_wifi_ev, C5_WIFI_BIT_SCAN_DONE, pdFALSE, pdFALSE, pdMS_TO_TICKS(9500));
         }
         for (int i = 0; i < s_scan_count; ++i) {
             char rssi_s[12];

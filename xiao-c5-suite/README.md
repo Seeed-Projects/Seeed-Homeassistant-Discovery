@@ -224,10 +224,11 @@ On first boot with no saved external credentials, T4 forms a standalone `XIAO-C5
 
 ### T9 RF Spectrum Scanner
 
-1. **Connect C5**. Flash T9, connect to Wi-Fi, add `XIAO C5 RF Spectrum Doctor` in HA, and place the board at the spot you want to measure.
+1. **Connect C5**. Flash T9 (check `Erase device` in the flash dialog when switching from another role), connect to your 2.4 GHz or 5 GHz Wi-Fi, add `XIAO C5 RF Spectrum Doctor` in HA, and place the board at the spot you want to measure.
 2. **Read scan results**. Open the T9 device page and wait for the first scan. **2.4 GHz Congestion** and **5 GHz Congestion** estimate band congestion, and **Nearby APs 2.4G / 5G** count detected neighboring access points.
+   ![T9 RF Spectrum Doctor device page showing congestion and channel recommendations](assets/ha-t9-rf-spectrum.png)
 3. **Compare rooms and channels**. Rescan in different rooms to compare local radio conditions. **Recommended Zigbee Channel** and **Recommended Thread Channel** provide deployment suggestions. Before changing channels on an active network, check your gateway's channel migration procedure first.
-4. **Manual refresh**. Toggle **Rescan Spectrum Now** to trigger an immediate scan. The board also refreshes automatically roughly once per minute.
+4. **Manual refresh**. Toggle **Rescan Spectrum Now** or short-press **B (BOOT)** on the board to trigger an immediate scan. The board also refreshes automatically roughly once per minute.
 
 ## Troubleshooting
 

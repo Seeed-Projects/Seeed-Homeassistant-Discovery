@@ -224,10 +224,11 @@ python3 -m http.server --bind 127.0.0.1 --directory docs 8090
 
 ### T9 无线频谱扫描
 
-1. **接入 C5**。烧录 T9 并连接 Wi-Fi，在 HA 添加 `XIAO C5 RF Spectrum Doctor`，把板子放到要测量的位置。
+1. **接入 C5**。烧录 T9（从其他角色切换时在烧录弹窗勾选 `Erase device`）并连接家庭 2.4 GHz 或 5 GHz Wi-Fi，在 HA 添加 `XIAO C5 RF Spectrum Doctor`，把板子放到要测量的位置。
 2. **查看扫描结果**。打开 T9 设备页，等待首轮扫描。**2.4 GHz Congestion** 和 **5 GHz Congestion** 是扫描得出的拥挤估计，**Nearby APs 2.4G / 5G** 是周边检测到的接入点数量。
+   ![T9 双频无线频谱体检仪在 HA 中的扫描与信道建议实测界面](assets/ha-t9-rf-spectrum.png)
 3. **比较位置和信道**。在不同房间重新扫描，可比较各位置的无线环境。**Recommended Zigbee Channel** 和 **Recommended Thread Channel** 是供部署参考的信道建议。调整已在使用的网络前，先确认对应网关的信道修改或迁移方式。
-4. **手动刷新**。点 **Rescan Spectrum Now** 可发起扫描。设备平时也会约每分钟刷新一次。
+4. **手动刷新**。点 **Rescan Spectrum Now** 或短按板上的 **B（BOOT）** 键可立即发起扫描。设备平时也会约每分钟刷新一次。
 
 ## 常见问题
 
