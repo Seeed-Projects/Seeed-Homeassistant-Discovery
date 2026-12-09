@@ -32,6 +32,9 @@ With just a few lines of code in **Arduino IDE** or **PlatformIO** for your **XI
 | 📷 **Camera Streaming** | Device → HA | ✅ (ESP32-S3) | ❌ |
 | 🎛️ **IR Remote** | Device ↔ HA | ✅ (IR Mate) | ❌ |
 | 🔄 **Get HA States** | HA → Device | ✅ (v2.3 New) | ✅ (v2.4 New) |
+| 🏠 **Zigbee / Thread Gateways & Repeaters** | Mesh ↔ HA | ✅ (5G T1/T4, Repeaters T6/T7) | ❌ (T2 USB RCP supported) |
+| 🧭 **5G Native BLE Proxy & Presence** | BLE ↔ WiFi → HA | ✅ (T3 Scan & Tracking) | ✅ (BTHome / BLE discovery) |
+| ⚡ **5G ESP-NOW / CSI / RF Survey** | Device → HA | ✅ (T5/T8/T9, v3.14) | ❌ |
 | 🔋 **Ultra-Low Power** | - | ❌ | ✅ (Broadcast Mode) |
 
 ### 💡 No Complex Configuration
@@ -45,7 +48,7 @@ With just a few lines of code in **Arduino IDE** or **PlatformIO** for your **XI
 
 Click the button below to add this integration to your Home Assistant:
 
-[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=limengdu&repository=Seeed-Homeassistant-Discovery&category=integration)
+[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Seeed-Projects&repository=Seeed-Homeassistant-Discovery&category=integration)
 
 > **Prerequisites**: Your Home Assistant must have [HACS](https://hacs.xyz/) installed
 
@@ -73,9 +76,9 @@ Click the button below to add this integration to your Home Assistant:
 | 🏷️ **Seeed Products** | XIAO Soil Moisture Sensor | ESP32-C6 |
 | 🏷️ **Seeed Products** | CameraStream | ESP32-S3 Sense |
 | 🏷️ **Seeed Products** | reTerminal E1001/E1002 | ESP32-S3 |
-| 🏠 **XIAO C5 Suite** | USB Zigbee 3.0 Coordinator / Thread Spinel RCP | XIAO ESP32-C5 |
-| 🏠 **XIAO C5 Suite** | 5G BLE Proxy / 5G Thread OTBR / 5G ESP-NOW Bridge | XIAO ESP32-C5 |
-| 🏠 **XIAO C5 Suite** | Zigbee Repeater / Thread Repeater / Wi-Fi Wave Motion / RF Doctor | XIAO ESP32-C5 |
+| 🏠 **XIAO ESP32-C5 Suite** | 5G Zigbee 3.0 Gateway / USB Zigbee 3.0 Coordinator / Thread Spinel RCP | XIAO ESP32-C5 |
+| 🏠 **XIAO ESP32-C5 Suite** | 5G BLE Proxy / 5G Thread OTBR / 5G ESP-NOW Bridge | XIAO ESP32-C5 |
+| 🏠 **XIAO ESP32-C5 Suite** | Zigbee Repeater / Thread Repeater / Wi-Fi Wave Motion / RF Doctor | XIAO ESP32-C5 |
 | 📶 **WiFi Universal** | WiFi Provisioning | C3/C5/C6/S3 |
 | 📶 **WiFi Universal** | Button Switch | C3/C5/C6/S3 |
 | 📶 **WiFi Universal** | LED Switch | C5/C6/S3 |
@@ -83,7 +86,7 @@ Click the button below to add this integration to your Home Assistant:
 | 📶 **WiFi Universal** | Temperature & Humidity | C3/C5/C6/S3 |
 | 📡 **BLE Universal** | BLE-MQTT Gateway | C3/C5/C6/S3 |
 
-> 💡 **Tip**: Universal firmware supports auto chip detection - just connect your XIAO board and click flash!
+> 💡 **Tip**: Universal firmware supports auto chip detection — just connect your XIAO board and click flash! For step-by-step setup of all 9 XIAO ESP32-C5 roles, see the [XIAO ESP32-C5 Smart Home Suite Guide](xiao-c5-suite/README.md).
 
 ## ✨ Features
 
@@ -95,6 +98,8 @@ Click the button below to add this integration to your Home Assistant:
 - 💡 **Switch Control** - Support for LED, relay, and other switch controls (downstream commands)
 - 📷 **Camera Streaming** - Support XIAO ESP32-S3 Sense camera live feed (v2.2 New)
 - 🎛️ **Universal IR Remote** - IR Mate supports IR learning, touch gestures, and a 342-brand AC code library (v3.7+ New)
+- 📡 **5G BLE Proxy & Tracking** - XIAO ESP32-C5 native HA Bluetooth proxy with device-page nearby scan & tracking (v3.13+ New)
+- 🌐 **5G Gateway & 1-Click Thread** - Support 5G Zigbee gateway button events and 1-click HA preferred Thread join for T4/T7 (v3.14 New)
 - 🔄 **HA State Subscription** - Device can subscribe to HA entity states, ideal for display applications (v2.3 New)
 - 📱 **Status Page** - Built-in web page to view device status
 
@@ -182,7 +187,7 @@ void loop() {
 
 ## 📦 Components
 
-This project consists of three parts:
+This project consists of four parts:
 
 1. **Home Assistant Integration** (`custom_components/seeed_ha_discovery/`)
    - Automatically discover WiFi devices on the local network
@@ -199,6 +204,11 @@ This project consists of three parts:
    - Based on BTHome v2 protocol
    - Ultra-low power passive broadcast
 
+4. **XIAO ESP32-C5 Smart Home Suite** (`xiao-c5-suite/`) - **v3.14 New**
+   - 9 ready-to-flash 5 GHz / dual-band role firmwares (T1–T9) via the Web Flasher
+   - Zigbee 3.0 / Thread gateways & repeaters, native BLE proxy, 5G ESP-NOW, CSI motion & RF survey
+   - Includes HA whole-home dashboard and room-follow blueprint; see [XIAO ESP32-C5 Suite Guide](xiao-c5-suite/README.md)
+
 ## 🚀 Quick Start
 
 ### 1. Install Home Assistant Integration
@@ -209,7 +219,7 @@ Click the "One-Click Installation" button above, or add manually:
 
 1. Open HACS → Integrations
 2. Click "⋮" in the top right → "Custom repositories"
-3. Enter `https://github.com/limengdu/Seeed-Homeassistant-Discovery`
+3. Enter `https://github.com/Seeed-Projects/Seeed-Homeassistant-Discovery`
 4. Select category "Integration"
 5. Click Add, then search for "Seeed HA Discovery" and install
 6. Restart Home Assistant
@@ -255,6 +265,13 @@ Open `arduino/SeeedHADiscovery/examples/XIAO_ESP32C3_SCD41_AirQuality_Display/XI
 #### SenseCAP Indicator HA Dashboard Example
 
 The example initializes the SenseCAP Indicator 480 x 480 ST7701 LCD and FT5x06 touch controller with Arduino, then presents a polished LVGL meeting-room dashboard with HA entity display and touch control. Follow the [example guide](arduino/SeeedHADiscovery/examples/SenseCAP_Indicator_HA_Dashboard/README.md) for dependencies, board settings, entity configuration, and verification steps.
+
+#### XIAO ESP32-C5 Smart Home Suite (T1–T9) - v3.14 New
+
+Use the [Web Firmware Flasher](https://seeed-projects.github.io/Seeed-Homeassistant-Discovery/flasher/#xiao-c5-suite) to flash a XIAO ESP32-C5 into 9 ready-to-run smart home roles with zero coding, integrated with `Seeed HA Discovery v3.14.0+`:
+- **5 GHz Zigbee & Thread Gateways / Repeaters**: **T1** 5G Zigbee 3.0 gateway (native HA button events) / USB coordinator, **T2** USB Thread Spinel RCP, **T4** 5G Thread Border Router (1-click `Join HA Preferred Thread network`), plus **T6 / T7** Zigbee & Thread repeaters (T7 also supports 5 GHz Wi-Fi and 1-click HA Thread join).
+- **5 GHz BLE Proxy & Wireless Sensing**: **T3** native HA Bluetooth Proxy (scan nearby BLE devices & track room presence directly on the HA device card), **T5** 5G ESP-NOW instant button bridge + wireless button, **T8** dual-band Wi-Fi CSI motion detector, and **T9** dual-band RF spectrum doctor (short-press **B** for instant rescan).
+- See the [XIAO ESP32-C5 Smart Home Suite Guide](xiao-c5-suite/README.md) for wiring, provisioning steps, screenshots, and HA dashboard/blueprint setup.
 
 #### BLE Version (SeeedHADiscoveryBLE)
 
@@ -632,7 +649,7 @@ seeed-ha-discovery/
 ├── custom_components/
 │   └── seeed_ha_discovery/       # Home Assistant Integration
 │       ├── __init__.py           # Main entry
-│       ├── manifest.json         # Integration manifest (v3.10.3)
+│       ├── manifest.json         # Integration manifest (v3.14.0)
 │       ├── config_flow.py        # Configuration flow
 │       ├── const.py              # Constants definition
 │       ├── coordinator.py        # Data coordinator
@@ -640,10 +657,15 @@ seeed-ha-discovery/
 │       ├── platforms.py          # WiFi platform selection
 │       ├── sensor.py             # Sensor platform
 │       ├── switch.py             # Switch platform
+│       ├── event.py              # Event platform (T1 Zigbee buttons / ESP-NOW)
+│       ├── text.py               # Text platform (T3 manual BLE target input)
 │       ├── camera.py             # Camera platform (v2.2 New)
 │       ├── climate.py            # Climate platform (IR Mate)
-│       ├── select.py             # Select entities (IR Mate appliances/commands/gestures)
-│       ├── button.py             # Buttons (IR Mate learn & configure)
+│       ├── select.py             # Select entities (IR Mate & T3 BLE tracking)
+│       ├── button.py             # Buttons (IR Mate / T3 BLE / T4&T7 Thread join)
+│       ├── ble_proxy.py          # Native HA Bluetooth proxy bridge (T3)
+│       ├── ble_tracking.py       # Device-page BLE target tracking & scan (T3)
+│       ├── zigbee.py             # T1 Zigbee gateway & child-device events
 │       ├── ir_manager.py         # IR appliance and code library management
 │       ├── strings.json          # Strings
 │       └── translations/         # Translation files
@@ -693,7 +715,7 @@ seeed-ha-discovery/
 | Development Board | WiFi | BLE | Camera | Status |
 |-------------------|------|-----|--------|--------|
 | XIAO ESP32-C3 | ✅ | ✅ | ❌ | Tested |
-| **XIAO ESP32-C5** | ✅ | ✅ | ❌ | Tested (5GHz WiFi) |
+| **XIAO ESP32-C5** | ✅ | ✅ | ❌ | Tested (5 GHz WiFi + Zigbee / Thread, T1–T9) |
 | XIAO ESP32-C6 | ✅ | ✅ | ❌ | Tested |
 | XIAO ESP32-S3 | ✅ | ✅ | ❌ | Tested |
 | **XIAO ESP32-S3 Sense** | ✅ | ✅ | ✅ | Tested |
@@ -702,7 +724,7 @@ seeed-ha-discovery/
 
 > 📷 **Camera feature** only supports **XIAO ESP32-S3 Sense** with OV2640 camera module
 >
-> 📡 **XIAO ESP32-C5** is the only XIAO that supports **5GHz WiFi**, offering better performance in congested 2.4GHz environments
+> 📡 **XIAO ESP32-C5** supports **5GHz WiFi** and IEEE 802.15.4 (Zigbee / Thread), reducing 2.4GHz congestion with the [XIAO ESP32-C5 Suite](xiao-c5-suite/README.md)
 
 ## 📝 Communication Protocols
 
@@ -893,4 +915,4 @@ See [LICENSE](LICENSE) file for details.
 
 Issues and Pull Requests are welcome!
 
-- GitHub: [limengdu/Seeed-Homeassistant-Discovery](https://github.com/limengdu/Seeed-Homeassistant-Discovery)
+- GitHub: [Seeed-Projects/Seeed-Homeassistant-Discovery](https://github.com/Seeed-Projects/Seeed-Homeassistant-Discovery)

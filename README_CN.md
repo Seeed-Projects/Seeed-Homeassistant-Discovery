@@ -32,6 +32,9 @@
 | 📷 **摄像头推流** | 设备 → HA | ✅ (ESP32-S3) | ❌ |
 | 🎛️ **红外遥控** | 设备 ↔ HA | ✅ (IR Mate) | ❌ |
 | 🔄 **获取 HA 状态** | HA → 设备 | ✅ (v2.3 新增) | ✅ (v2.4 新增) |
+| 🏠 **Zigbee / Thread 网关与中继** | 多协议 ↔ HA | ✅ (5G 网关 T1/T4、中继 T6/T7) | ❌ (可选 T2 USB 接收棒) |
+| 🧭 **5G 原生蓝牙代理与定位** | BLE ↔ WiFi → HA | ✅ (T3 原生扫描与设备追踪) | ✅ (BTHome / BLE 设备发现) |
+| ⚡ **5G ESP-NOW / CSI / 频谱体检** | 设备 → HA | ✅ (T5/T8/T9, v3.14) | ❌ |
 | 🔋 **超低功耗** | - | ❌ | ✅ (广播模式) |
 
 ### 💡 无需复杂配置
@@ -45,7 +48,7 @@
 
 点击下方按钮，将此集成添加到你的 Home Assistant：
 
-[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=limengdu&repository=Seeed-Homeassistant-Discovery&category=integration)
+[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Seeed-Projects&repository=Seeed-Homeassistant-Discovery&category=integration)
 
 > **前提条件**：你的 Home Assistant 必须已安装 [HACS](https://hacs.xyz/)
 
@@ -73,9 +76,9 @@
 | 🏷️ **Seeed 产品** | 土壤湿度传感器 | ESP32-C6 |
 | 🏷️ **Seeed 产品** | 摄像头推流 | ESP32-S3 Sense |
 | 🏷️ **Seeed 产品** | reTerminal E1001/E1002 | ESP32-S3 |
-| 🏠 **XIAO C5 专机库** | USB Zigbee 3.0 总接收棒 / USB Thread 边界接收棒 | XIAO ESP32-C5 |
-| 🏠 **XIAO C5 专机库** | 5G 蓝牙代理定位 / 5G 无线 Thread 路由 / 5G ESP-NOW 接收桥 | XIAO ESP32-C5 |
-| 🏠 **XIAO C5 专机库** | Zigbee 穿墙放大器 / Thread 穿墙放大器 / Wi-Fi 波纹走动检测 / 频谱体检仪 | XIAO ESP32-C5 |
+| 🏠 **XIAO ESP32-C5 专机库** | 5G Zigbee 3.0 无线网关 / USB Zigbee 3.0 总接收棒 / USB Thread 边界接收棒 | XIAO ESP32-C5 |
+| 🏠 **XIAO ESP32-C5 专机库** | 5G 蓝牙代理定位 / 5G 无线 Thread 路由 / 5G ESP-NOW 接收桥 | XIAO ESP32-C5 |
+| 🏠 **XIAO ESP32-C5 专机库** | Zigbee 穿墙放大器 / Thread 穿墙放大器 / Wi-Fi 波纹走动检测 / 频谱体检仪 | XIAO ESP32-C5 |
 | 📶 **WiFi 通用** | WiFi 配网 | C3/C5/C6/S3 |
 | 📶 **WiFi 通用** | 按钮开关 | C3/C5/C6/S3 |
 | 📶 **WiFi 通用** | LED 开关 | C5/C6/S3 |
@@ -83,7 +86,7 @@
 | 📶 **WiFi 通用** | 温湿度传感器 | C3/C5/C6/S3 |
 | 📡 **蓝牙通用** | BLE-MQTT 网关 | C3/C5/C6/S3 |
 
-> 💡 **提示**：通用固件支持自动芯片检测 - 只需连接你的 XIAO 开发板，点击烧录即可！
+> 💡 **提示**：通用固件支持自动芯片检测，连接 XIAO 开发板即可直接烧录！XIAO ESP32-C5 九款专机的完整上手说明与配置步骤见 [XIAO ESP32-C5 智能家居全功能套件指南](xiao-c5-suite/README_CN.md)。
 
 ## ✨ 特点
 
@@ -95,6 +98,8 @@
 - 💡 **开关控制** - 支持 LED、继电器等开关控制（下行命令）
 - 📷 **摄像头推流** - 支持 XIAO ESP32-S3 Sense 摄像头实时画面 (v2.2 新增)
 - 🎛️ **万能红外遥控** - IR Mate 支持红外学习、触摸手势与 342 品牌空调码库 (v3.7+ 新增)
+- 📡 **5G 蓝牙代理与追踪** - XIAO ESP32-C5 原生 HA 蓝牙代理，支持设备页近邻扫描与目标追踪 (v3.13+ 新增)
+- 🌐 **5G 网关与一键入网** - 支持 5G Zigbee 网关按钮事件，以及 T4/T7 一键加入 HA 首选 Thread 网络 (v3.14 新增)
 - 🔄 **HA 状态订阅** - 设备可订阅 HA 实体状态，适合显示屏应用 (v2.3 新增)
 - 📱 **状态页面** - 内置 Web 页面查看设备状态
 
@@ -182,7 +187,7 @@ void loop() {
 
 ## 📦 组件
 
-本项目包含三部分：
+本项目包含四部分：
 
 1. **Home Assistant 集成** (`custom_components/seeed_ha_discovery/`)
    - 自动发现局域网内的 WiFi 设备
@@ -199,6 +204,11 @@ void loop() {
    - 基于 BTHome v2 协议
    - 超低功耗被动广播
 
+4. **XIAO ESP32-C5 智能家居全功能套件** (`xiao-c5-suite/`) - **v3.14 新增**
+   - T1–T9 九款开箱即用的 5 GHz / 双频专用固件（网页一键烧录与配网）
+   - 涵盖 5G Zigbee/Thread 网关、原生蓝牙代理定位、5G ESP-NOW、CSI 走动检测与频谱体检
+   - 配套 HA 全屋仪表盘与「灯随人动」蓝图，详见 [XIAO ESP32-C5 套件指南](xiao-c5-suite/README_CN.md)
+
 ## 🚀 快速开始
 
 ### 1. 安装 Home Assistant 集成
@@ -209,7 +219,7 @@ void loop() {
 
 1. 打开 HACS → 集成
 2. 点击右上角 "⋮" → "自定义存储库"
-3. 输入 `https://github.com/limengdu/Seeed-Homeassistant-Discovery`
+3. 输入 `https://github.com/Seeed-Projects/Seeed-Homeassistant-Discovery`
 4. 类别选择 "Integration"
 5. 点击添加，然后搜索 "Seeed HA Discovery" 并安装
 6. 重启 Home Assistant
@@ -255,6 +265,13 @@ lib_deps =
 #### SenseCAP Indicator HA 看板示例
 
 该示例使用标准 Arduino 程序初始化 SenseCAP Indicator 的 480 x 480 ST7701 LCD 和 FT5x06 触摸控制器，并提供 HA 实体显示与触摸控制的 LVGL 会议室看板。依赖版本、开发板设置、实体配置和验证步骤见[示例说明](arduino/SeeedHADiscovery/examples/SenseCAP_Indicator_HA_Dashboard/README_CN.md)。
+
+#### XIAO ESP32-C5 智能家居全功能套件 (T1–T9) - v3.14 新增
+
+通过[网页固件烧录器](https://seeed-projects.github.io/Seeed-Homeassistant-Discovery/flasher/#xiao-c5-suite)可直接将 XIAO ESP32-C5 刷成 9 款免编开箱专机，无需写代码即可与 `Seeed HA Discovery v3.14.0+` 联动：
+- **多协议 5G 网关与中继**：**T1** 5G Zigbee 3.0 网关（子设备按钮直出 HA 事件）/ USB 协调器、**T2** USB Thread 边界接收棒、**T4** 5G Thread 边界路由器（支持 HA 一键 `Join HA Preferred Thread network`），以及 **T6 / T7** Zigbee 与 Thread 穿墙放大器（T7 同支持 5G 连网与 HA 一键入网）。
+- **5G 蓝牙代理与无线感知**：**T3** 原生 HA 蓝牙代理（设备页直接扫描周边蓝牙、追踪手机/传感器房间位置并透传 BTHome）、**T5** 5G ESP-NOW 极速无线按钮桥与配套无线按钮、**T8** 双频 Wi-Fi CSI 无感走动检测，以及 **T9** 双频无线频谱体检仪（支持实体 **B** 键短按即时重扫）。
+- 完整接线、配网流程、实测截图与 HA 仪表盘/蓝图导入说明请见 [XIAO ESP32-C5 智能家居全功能套件指南](xiao-c5-suite/README_CN.md)。
 
 #### BLE 版本 (SeeedHADiscoveryBLE)
 
@@ -632,7 +649,7 @@ seeed-ha-discovery/
 ├── custom_components/
 │   └── seeed_ha_discovery/       # Home Assistant 集成
 │       ├── __init__.py           # 主入口
-│       ├── manifest.json         # 集成清单 (v3.10.3)
+│       ├── manifest.json         # 集成清单 (v3.14.0)
 │       ├── config_flow.py        # 配置流程
 │       ├── const.py              # 常量定义
 │       ├── coordinator.py        # 数据协调器
@@ -640,10 +657,15 @@ seeed-ha-discovery/
 │       ├── platforms.py          # WiFi 平台选择
 │       ├── sensor.py             # 传感器平台
 │       ├── switch.py             # 开关平台
+│       ├── event.py              # 事件平台 (T1 Zigbee 按钮 / ESP-NOW)
+│       ├── text.py               # 文本平台 (T3 手动蓝牙目标输入)
 │       ├── camera.py             # 摄像头平台 (v2.2 新增)
 │       ├── climate.py            # 空调平台 (IR Mate)
-│       ├── select.py             # 下拉选择 (IR Mate 电器/命令/手势)
-│       ├── button.py             # 按钮 (IR Mate 学习与配置)
+│       ├── select.py             # 下拉选择 (IR Mate 与 T3 BLE 追踪)
+│       ├── button.py             # 按钮 (IR Mate / T3 BLE / T4&T7 Thread 入网)
+│       ├── ble_proxy.py          # 原生 HA 蓝牙代理桥接 (T3)
+│       ├── ble_tracking.py       # 设备页蓝牙目标追踪与扫描协调 (T3)
+│       ├── zigbee.py             # T1 Zigbee 网关适配与子设备事件
 │       ├── ir_manager.py         # 红外电器与码库管理
 │       ├── strings.json          # 字符串
 │       └── translations/         # 翻译文件
@@ -655,7 +677,7 @@ seeed-ha-discovery/
 │   │   ├── examples/
 │   │   │   ├── TemperatureHumidity/  # 温湿度传感器示例
 │   │   │   ├── LEDSwitch/            # LED 开关示例
-│   │   │   ├── ButtonSwitch/         # 按钮开关示例 (v1.1)
+│   │   │   ├── ButtonSwitch/         # 按钮开关示例 (v1.2)
 │   │   │   ├── CameraStream/         # 摄像头推流示例 (v1.3)
 │   │   │   ├── XIAO_IR_Mate/          # 万能红外遥控器示例 (IR Mate)
 │   │   │   ├── XIAO_ESP32C3_SCD41_AirQuality_Display/  # SCD41 LCD 空气质量显示
@@ -693,7 +715,7 @@ seeed-ha-discovery/
 | 开发板 | WiFi | BLE | 摄像头 | 状态 |
 |--------|------|-----|--------|------|
 | XIAO ESP32-C3 | ✅ | ✅ | ❌ | 已测试 |
-| **XIAO ESP32-C5** | ✅ | ✅ | ❌ | 已测试（5GHz WiFi） |
+| **XIAO ESP32-C5** | ✅ | ✅ | ❌ | 已测试（5 GHz WiFi + Zigbee / Thread，T1–T9） |
 | XIAO ESP32-C6 | ✅ | ✅ | ❌ | 已测试 |
 | XIAO ESP32-S3 | ✅ | ✅ | ❌ | 已测试 |
 | **XIAO ESP32-S3 Sense** | ✅ | ✅ | ✅ | 已测试 |
@@ -702,7 +724,7 @@ seeed-ha-discovery/
 
 > 📷 **摄像头功能**仅支持带 OV2640 摄像头模块的 **XIAO ESP32-S3 Sense**
 >
-> 📡 **XIAO ESP32-C5** 是唯一支持 **5GHz WiFi** 的 XIAO，在 2.4GHz 拥挤的环境中提供更好的性能
+> 📡 **XIAO ESP32-C5** 是唯一支持 **5GHz WiFi** 与 IEEE 802.15.4（Zigbee / Thread）的 XIAO，配合 [XIAO ESP32-C5 套件](xiao-c5-suite/README_CN.md) 可减少 2.4GHz 拥挤干扰
 
 ## 📝 通信协议
 
@@ -893,4 +915,4 @@ Arduino 库采用 MIT 许可证，您可以自由使用、修改和分发，包�
 
 欢迎提交 Issue 和 Pull Request！
 
-- GitHub: [limengdu/Seeed-Homeassistant-Discovery](https://github.com/limengdu/Seeed-Homeassistant-Discovery)
+- GitHub: [Seeed-Projects/Seeed-Homeassistant-Discovery](https://github.com/Seeed-Projects/Seeed-Homeassistant-Discovery)
