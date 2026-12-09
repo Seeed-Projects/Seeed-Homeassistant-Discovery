@@ -18,7 +18,7 @@
 #define LED_GPIO    GPIO_NUM_27
 
 #define NVS_NS        "espnow_btn"
-#define PROBE_WAIT_MS 60
+#define PROBE_WAIT_MS 120
 #define SEND_WAIT_MS  100
 
 #define EV_PROBE_ACK BIT0
@@ -64,10 +64,25 @@ static void set_peer(const uint8_t mac[6], uint8_t channel)
     peer.channel = channel;
     peer.ifidx = WIFI_IF_STA;
     peer.encrypt = false;
-    if (esp_now_is_peer_exist(mac)) {
-        esp_now_mod_peer(&peer);
-    } else {
-        esp_now_add_peer(&peer);
+    esp_err_t perr = esp_now_is_peer_exist(mac) ? esp_now_mod_peer(&peer) : esp_now_add_peer(&peer);
+    if (perr != ESP_OK) {
+        ESP_LOGW(TAG, "Peer config failed on CH%u: %s", channel, esp_err_to_name(perr));
+        return;
+    }
+    esp_now_rate_config_t rate_cfg = {
+        .phymode = WIFI_PHY_MODE_11A,
+        .rate = WIFI_PHY_RATE_6M,
+        .ersu = false,
+        .dcm = false,
+    };
+    esp_err_t rerr = esp_now_set_peer_rate_config(mac, &rate_cfg);
+    if (rerr != ESP_OK) {
+        rate_cfg.phymode = WIFI_PHY_MODE_11G;
+        esp_err_t fallback = esp_now_set_peer_rate_config(mac, &rate_cfg);
+        if (fallback != ESP_OK) {
+            ESP_LOGW(TAG, "Set 5G peer rate failed (11a=%s, 11g=%s)",
+                     esp_err_to_name(rerr), esp_err_to_name(fallback));
+        }
     }
 }
 
@@ -111,7 +126,9 @@ static bool discover_bridge(void)
     set_peer(kBroadcastMac, 0);
     for (size_t i = 0; i < sizeof(kChannels); ++i) {
         const uint8_t ch = kChannels[i];
-        if (esp_wifi_set_channel(ch, WIFI_SECOND_CHAN_NONE) != ESP_OK) {
+        esp_err_t ch_err = esp_wifi_set_channel(ch, WIFI_SECOND_CHAN_NONE);
+        if (ch_err != ESP_OK) {
+            ESP_LOGW(TAG, "Skip CH%u: set_channel -> %s", ch, esp_err_to_name(ch_err));
             continue;
         }
         const c5_espnow_frame_t probe = {
@@ -120,20 +137,25 @@ static bool discover_bridge(void)
             .type = C5_ESPNOW_TYPE_PROBE,
             .channel = ch,
         };
-        xEventGroupClearBits(s_ev, EV_PROBE_ACK);
-        if (esp_now_send(kBroadcastMac, (const uint8_t *)&probe, sizeof(probe)) != ESP_OK) {
-            continue;
-        }
-        EventBits_t bits = xEventGroupWaitBits(s_ev, EV_PROBE_ACK, pdTRUE, pdFALSE, pdMS_TO_TICKS(PROBE_WAIT_MS));
-        if (bits & EV_PROBE_ACK) {
-            memcpy(s_bridge_mac, s_ack_mac, 6);
-            s_bridge_channel = ch;
-            set_peer(s_bridge_mac, ch);
-            save_bridge();
-            ESP_LOGI(TAG, "Found T5 bridge %02X:%02X:%02X:%02X:%02X:%02X on 5G CH%u",
-                     s_bridge_mac[0], s_bridge_mac[1], s_bridge_mac[2],
-                     s_bridge_mac[3], s_bridge_mac[4], s_bridge_mac[5], ch);
-            return true;
+        for (int attempt = 0; attempt < 2; ++attempt) {
+            xEventGroupClearBits(s_ev, EV_PROBE_ACK);
+            esp_err_t tx_err = esp_now_send(kBroadcastMac, (const uint8_t *)&probe, sizeof(probe));
+            if (tx_err != ESP_OK) {
+                ESP_LOGW(TAG, "Probe TX failed on CH%u: %s", ch, esp_err_to_name(tx_err));
+                break;
+            }
+            EventBits_t bits = xEventGroupWaitBits(s_ev, EV_PROBE_ACK, pdTRUE, pdFALSE,
+                                                   pdMS_TO_TICKS(PROBE_WAIT_MS));
+            if (bits & EV_PROBE_ACK) {
+                memcpy(s_bridge_mac, s_ack_mac, 6);
+                s_bridge_channel = ch;
+                set_peer(s_bridge_mac, ch);
+                save_bridge();
+                ESP_LOGI(TAG, "Found T5 bridge %02X:%02X:%02X:%02X:%02X:%02X on 5G CH%u",
+                         s_bridge_mac[0], s_bridge_mac[1], s_bridge_mac[2],
+                         s_bridge_mac[3], s_bridge_mac[4], s_bridge_mac[5], ch);
+                return true;
+            }
         }
     }
     ESP_LOGW(TAG, "No T5 bridge answered on any 5 GHz channel");
@@ -210,6 +232,8 @@ void app_main(void)
     ESP_ERROR_CHECK(esp_wifi_set_storage(WIFI_STORAGE_RAM));
     ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
     ESP_ERROR_CHECK(esp_wifi_start());
+    esp_wifi_set_country_code("SG", true);
+    esp_wifi_set_max_tx_power(80);
     ESP_ERROR_CHECK(esp_wifi_set_band_mode(WIFI_BAND_MODE_5G_ONLY));
 
     ESP_ERROR_CHECK(esp_now_init());
@@ -217,6 +241,9 @@ void app_main(void)
     ESP_ERROR_CHECK(esp_now_register_send_cb(send_cb));
 
     load_bridge();
+    if (s_bridge_channel == 0) {
+        discover_bridge();
+    }
     ESP_LOGI(TAG, "5 GHz ESP-NOW button ready (remembered CH%u); press BOOT to send", s_bridge_channel);
 
     // TODO(power): GPIO28 (BOOT) is not an LP GPIO on ESP32-C5, so deep-sleep wake needs a

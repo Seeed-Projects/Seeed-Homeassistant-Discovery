@@ -175,12 +175,26 @@ On first boot with no saved external credentials, T4 forms a standalone `XIAO-C5
 
 ### T5 Wireless Bridge and Companion Button
 
-**Prerequisites** — Two C5 boards: one as the receiver bridge and one as the wireless button.
+**Prerequisites** — Prepare **2** XIAO ESP32-C5 boards with black patch antennas snapped on, Home Assistant with `Seeed HA Discovery` installed, and a **5 GHz Wi-Fi** network (the companion button runs exclusively on 5 GHz ESP-NOW, so Board #1 must connect to a 5 GHz SSID).
 
-1. **Set up the bridge**. Flash the bridge firmware from the main T5 card, connect it to **5 GHz Wi-Fi**, add `XIAO C5 5G ESP-NOW Bridge` in HA, and keep it powered.
-2. **Set up the button**. Flash **Flash Companion Button (Board #2)** from the drawer on card T5 onto the second C5 and power it on. When you press its onboard **BOOT** key, the button automatically locates the bridge. No Wi-Fi password is needed on the button board.
-3. **Verify button events**. Open the T5 device page in HA and watch **Last Button Action**. A single press shows `single_press`, a quick double press shows `double_press`, and holding for about 1 second then releasing tests `long_press`. The state returns to `idle` after about 1 second. If you miss the brief change, check **ESP-NOW Packets Received** to verify packet delivery. If the button's yellow LED blinks three times quickly, move the two boards closer and verify the bridge is connected to 5 GHz Wi-Fi before retrying.
-4. **Create an automation**. Open **Settings → Automations & scenes**, create an automation, and add a State trigger on **Last Button Action**. Set **To** to `single_press` and choose the light to control as the action. Bind `double_press` and `long_press` to other actions the same way.
+1. **Flash and configure Board #1 (receiver bridge)**.
+   - Find **T5 · ESP-NOW Instant Button Bridge** on the Web Flasher and click **Install Bridge (Board #1)** (check **Erase device** when switching roles), then connect to your **5 GHz Wi-Fi** in the auto-opened **Configure Wi-Fi** dialog.
+   - Claim the discovered **`XIAO C5 5G ESP-NOW Bridge`** under **Settings → Devices & services** in HA and keep it powered.
+   - Open its device page to verify the baseline states: **Wi-Fi Band** shows `5 GHz`, **ESP-NOW Active Channel** shows the active 5 GHz channel (e.g., `153`), **Last Button Action** shows `idle`, and **ESP-NOW Packets Received** starts at `0`.
+2. **Flash Board #2 (companion wireless button)**.
+   - Plug Board #2 into your computer, expand **📖 How to Use & Flash Button (Board #2)** at the bottom of the T5 card, and click **🔘 Flash Wireless Button (Board #2)** (check **Erase device** when switching roles).
+   - **No Wi-Fi password is needed** on the button board; once flashed, power it from any USB port or power bank.
+3. **Test gestures and auto channel lock**.
+   - Press the onboard **`B` (BOOT)** key on Board #2: the very first press automatically sweeps 5 GHz channels to locate the T5 bridge and saves its MAC and channel in NVS (taking ~0.5–1.5 seconds); every subsequent press triggers in < 15 ms, and the button automatically re-locks if your router later switches 5 GHz channels.
+   - Watch the T5 device page in HA while testing all 3 gestures on **Last Button Action**:
+     - **Single tap**: displays `single_press`
+     - **Quick double tap** (within ~0.25 s): displays `double_press`
+     - **Long press** (hold ~0.8–1 s then release): displays `long_press`
+   - Each action remains active for about 1 second before returning to `idle` so repeated identical presses still trigger automations. Also check **ESP-NOW Packets Received** (increments per press), **Last Sender MAC** (Board #2's MAC), and **Last Packet RSSI** (signal strength).
+   - **LED feedback**: a brief yellow flash on press means delivery succeeded (ACK); 3 quick yellow blinks mean no bridge answered — move the boards closer and confirm Board #1's **Wi-Fi Band** is `5 GHz`.
+   ![T5 bridge device page showing single, double, and long-press events](assets/ha-t5-espnow-bridge.png)
+4. **Bind HA automations to control lights or scenes**.
+   - Open **Settings → Automations & scenes → Create automation**, add an **Entity → State** trigger on **`Last Button Action`**, set **To** to `single_press` (leave **From** blank so every transition from `idle` triggers), and pick a light toggle or scene action. Bind `double_press` and `long_press` the same way.
 
 ### T6 Zigbee Repeater
 

@@ -25,7 +25,7 @@ void app_main(void)
         .role_slug = "spectrum",
         .friendly_name = "XIAO C5 RF Spectrum Doctor",
         .model = "XIAO ESP32-C5",
-        .version = "1.0.0",
+        .version = "1.0.2",
         .sta_5g_only = true,
     };
     ESP_ERROR_CHECK(c5_ha_init(&cfg));

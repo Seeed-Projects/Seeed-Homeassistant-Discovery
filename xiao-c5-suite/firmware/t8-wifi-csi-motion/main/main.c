@@ -113,7 +113,7 @@ void app_main(void)
         .role_slug = "csi",
         .friendly_name = "XIAO C5 Wi-Fi Wave Motion",
         .model = "XIAO ESP32-C5",
-        .version = "1.0.0",
+        .version = "1.0.3",
         .sta_5g_only = true,
     };
     ESP_ERROR_CHECK(c5_ha_init(&cfg));
@@ -124,34 +124,38 @@ void app_main(void)
     int idx_state  = c5_ha_add_text_sensor("motion_status", "Room Wave Status", "mdi:walk");
     s_sw_recal     = c5_ha_add_switch("recalibrate", "Recalibrate Baseline", "mdi:tune", false, on_recal_switch, NULL);
 
-    wifi_csi_config_t csi_cfg = {
-        .enable = 1,
-        .acquire_csi_legacy = 1,
-        .acquire_csi_ht20 = 1,
-        .acquire_csi_ht40 = 1,
-#if CONFIG_SOC_WIFI_MAC_VERSION_NUM == 3
-        .acquire_csi_vht = 1,
-        .acquire_csi_he_stbc_mode = ESP_CSI_ACQUIRE_STBC_HELTF1,
-#else
-        .acquire_csi_he_stbc = ESP_CSI_ACQUIRE_STBC_HELTF1,
-#endif
-        .acquire_csi_su = 1,
-        .acquire_csi_mu = 1,
-        .acquire_csi_dcm = 1,
-        .acquire_csi_beamformed = 1,
-        .dump_ack_en = 1,
-    };
-    ESP_ERROR_CHECK(esp_wifi_set_csi_config(&csi_cfg));
-    ESP_ERROR_CHECK(esp_wifi_set_csi_rx_cb(csi_rx_cb, NULL));
-    ESP_ERROR_CHECK(esp_wifi_set_csi(true));
-
     xTaskCreate(traffic_pulse_task, "csi_pulse", 3072, NULL, 4, NULL);
 
+    bool csi_started = false;
     uint32_t prev_frames = 0;
     int hold_hits = 0;
     bool prev_motion = false;
 
     for (;;) {
+        if (!csi_started && c5_ha_is_wifi_connected()) {
+            wifi_csi_config_t csi_cfg = {
+                .enable = 1,
+                .acquire_csi_legacy = 1,
+                .acquire_csi_ht20 = 1,
+                .acquire_csi_ht40 = 1,
+#if CONFIG_SOC_WIFI_MAC_VERSION_NUM == 3
+                .acquire_csi_vht = 1,
+                .acquire_csi_he_stbc_mode = ESP_CSI_ACQUIRE_STBC_HELTF1,
+#else
+                .acquire_csi_he_stbc = ESP_CSI_ACQUIRE_STBC_HELTF1,
+#endif
+                .acquire_csi_su = 1,
+                .acquire_csi_mu = 1,
+                .acquire_csi_dcm = 1,
+                .acquire_csi_beamformed = 1,
+                .dump_ack_en = 1,
+            };
+            ESP_ERROR_CHECK(esp_wifi_set_csi_config(&csi_cfg));
+            ESP_ERROR_CHECK(esp_wifi_set_csi_rx_cb(csi_rx_cb, NULL));
+            ESP_ERROR_CHECK(esp_wifi_set_csi(true));
+            csi_started = true;
+            ESP_LOGI(TAG, "Wi-Fi CSI motion capture active");
+        }
         vTaskDelay(pdMS_TO_TICKS(1000));
         uint32_t cur = s_csi_frames;
         float fps = (float)(cur - prev_frames);

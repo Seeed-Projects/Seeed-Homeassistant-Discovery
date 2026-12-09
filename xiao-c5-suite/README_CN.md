@@ -175,12 +175,26 @@ python3 -m http.server --bind 127.0.0.1 --directory docs 8090
 
 ### T5 无线接收桥与配套按钮
 
-**准备**　两块 C5，一块接收，一块当按钮。
+**准备**　准备 **2 块**已扣紧黑色贴片天线的 XIAO ESP32-C5、已安装 `Seeed HA Discovery` 的 Home Assistant，以及一个 **5 GHz Wi-Fi** 网络（第 2 块配套按钮工作在 5 GHz ESP-NOW 频段，因此第 1 块接收桥必须接入 5 GHz Wi-Fi）。
 
-1. **设置接收桥**。在 T5 主卡片烧录接收桥，配置 **5 GHz Wi-Fi**，在 HA 添加 `XIAO C5 5G ESP-NOW Bridge` 并保持供电。
-2. **设置按钮**。给第二块 C5 烧录 T5 卡片折叠栏里的 **刷入配套无线按钮（第 2 块）**，完成后供电。按下它的板载 **BOOT** 键时，按钮会自动寻找接收桥。按钮一侧无需填写 Wi-Fi 密码。
-3. **确认收到了动作**。在 HA 的 T5 设备页查看 **Last Button Action**。单击显示 `single_press`，快速按两下显示 `double_press`，按住约 1 秒后松手可测试 `long_press`。状态约 1 秒后回到 `idle`。如果没看清变化，可用 **ESP-NOW Packets Received** 的计数确认收到报文。按钮黄灯连闪三下时，把两块板放近，确认接收桥已连到 5 GHz 后再试。
-4. **创建自动化**。打开 **设置 → 自动化与场景**，新建自动化，选择 **Last Button Action** 的状态触发器。将「变为」设为 `single_press`，动作选择要控制的灯。双击和长按可分别绑定其他动作。
+1. **刷入并配置第 1 块板子（接收桥）**。
+   - 在网页烧录器找到 **T5 · ESP-NOW 极速无线按钮桥**，点击 **安装接收桥（第 1 块）**（若从其他固件切换过来，勾选 **Erase device**），在自动弹出的 **Configure Wi-Fi** 中连接家庭 **5 GHz Wi-Fi**。
+   - 在 HA 的 **设置 → 设备与服务** 认领发现的 **`XIAO C5 5G ESP-NOW Bridge`** 并保持供电。
+   - 打开该设备页核对初始状态：**Wi-Fi Band** 显示 `5 GHz`，**ESP-NOW Active Channel** 显示当前 5 GHz 信道（如 `153`），**Last Button Action** 为 `idle`，**ESP-NOW Packets Received** 为 `0`。
+2. **刷入第 2 块板子（配套无线按钮）**。
+   - 把第 2 块 C5 插上电脑，展开 T5 卡片底部的 **📖 使用步骤 & 刷入第 2 块按钮**，点击 **🔘 刷入配套无线按钮（第 2 块）**（切换用途时勾选 **Erase device**）。
+   - 按钮板**不需要填写任何 Wi-Fi 密码**，刷好后直接插到任意 USB 口或充电宝供电即可。
+3. **实测按键动作与自动对频**。
+   - 按下第 2 块板子上的 **`B`（BOOT）** 键：首次按键会自动扫描 5 GHz 信道找到 T5 接收桥并将它的 MAC 与信道记住（耗时约 0.5–1.5 秒）；后续每次触发延迟低于 15 毫秒，路由器日后若更换 5 GHz 信道也会自动重新对频。
+   - 对着 HA 中的 T5 设备页依次实测 3 种手势，观察 **Last Button Action** 的实时跳变：
+     - **单击**：显示 `single_press`
+     - **快速双击**（约 0.25 秒内连按两下）：显示 `double_press`
+     - **长按**（按住约 0.8–1 秒后松手）：显示 `long_press`
+   - 每次触发会在面板保持约 1 秒后自动回到 `idle`，确保连续重复按同一种手势也能反复触发自动化。同时可核对 **ESP-NOW Packets Received**（每次按键递增）、**Last Sender MAC**（第 2 块板子 MAC）和 **Last Packet RSSI**（当前信号强度）。
+   - **看灯排查**：按下时黄灯短闪一下表示发送成功（ACK）；若黄灯连闪 3 下，说明未收到接收桥应答，请把两块板放近并确认第 1 块设备的 **Wi-Fi Band** 确为 `5 GHz`。
+   ![T5 接收桥设备页与三种按键手势实测记录](assets/ha-t5-espnow-bridge.png)
+4. **在 HA 中绑定自动化控灯或场景**。
+   - 打开 **设置 → 自动化与场景 → 创建自动化**，添加 **实体 → 状态（State）** 触发器，实体选择 **`Last Button Action`**，**变为（To）** 填写 `single_press`（**从（From）** 留空，以便每次从 `idle` 跳变都能触发），动作选择要开关的灯或场景；双击（`double_press`）和长按（`long_press`）按同样方式分别绑定即可。
 
 ### T6 Zigbee 中继
 

@@ -454,7 +454,7 @@ void app_main(void)
         .role_slug = "ble",
         .friendly_name = "XIAO C5 5G BLE Proxy",
         .model = "XIAO ESP32-C5",
-        .version = "2.1.0",
+        .version = "2.1.2",
         .sta_5g_only = true,
         .ble_proxy = true,
         .on_http_post = on_http_post,

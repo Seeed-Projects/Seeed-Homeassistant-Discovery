@@ -39,10 +39,11 @@
 #define C5_MAX_ENTITIES     64
 #define C5_MAX_SUBDEVICES   12
 #define C5_MAX_WS_CLIENTS   4
-#define C5_WIFI_BIT_GOT_IP    BIT0
-#define C5_WIFI_BIT_FAILED    BIT1
-#define C5_WIFI_BIT_SCAN_DONE BIT2
-#define C5_WIFI_BIT_READY     BIT3
+#define C5_WIFI_BIT_GOT_IP       BIT0
+#define C5_WIFI_BIT_FAILED       BIT1
+#define C5_WIFI_BIT_SCAN_DONE    BIT2
+#define C5_WIFI_BIT_READY        BIT3
+#define C5_WIFI_BIT_DISCONNECTED BIT4
 
 typedef enum {
     ENT_SENSOR_NUM = 0,
@@ -108,6 +109,7 @@ static volatile bool s_softap_pending = false;
 static volatile bool s_improv_active = false;
 static volatile bool s_ap_active = false;
 static volatile bool s_connecting = false;
+static volatile bool s_suppress_auto_reconnect = false;
 static volatile int s_connect_retries = 0;
 static volatile int s_max_connect_retries = 1;
 static volatile uint8_t s_last_disc_reason = 0;
@@ -982,15 +984,38 @@ static esp_err_t try_sta_connect_attempt(const char *ssid, const char *pass,
         sta_cfg.sta.sae_pwe_h2e = WPA3_SAE_PWE_BOTH;
     }
 
+    xEventGroupClearBits(s_wifi_ev, C5_WIFI_BIT_DISCONNECTED);
     esp_wifi_disconnect();
+    xEventGroupWaitBits(s_wifi_ev, C5_WIFI_BIT_DISCONNECTED, pdFALSE, pdFALSE, pdMS_TO_TICKS(300));
     esp_wifi_set_band_mode(band_mode);
-    ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &sta_cfg));
+
+    esp_err_t cfg_err = ESP_ERR_WIFI_STATE;
+    for (int i = 0; i < 4; ++i) {
+        cfg_err = esp_wifi_set_config(WIFI_IF_STA, &sta_cfg);
+        if (cfg_err != ESP_ERR_WIFI_STATE) {
+            break;
+        }
+        xEventGroupClearBits(s_wifi_ev, C5_WIFI_BIT_DISCONNECTED);
+        esp_wifi_disconnect();
+        xEventGroupWaitBits(s_wifi_ev, C5_WIFI_BIT_DISCONNECTED, pdFALSE, pdFALSE, pdMS_TO_TICKS(150));
+    }
+    if (cfg_err == ESP_ERR_WIFI_STATE) {
+        esp_wifi_stop();
+        vTaskDelay(pdMS_TO_TICKS(50));
+        esp_wifi_start();
+        esp_wifi_set_band_mode(band_mode);
+        cfg_err = esp_wifi_set_config(WIFI_IF_STA, &sta_cfg);
+    }
+    if (cfg_err != ESP_OK) {
+        ESP_LOGW(TAG, "STA config skipped (%s)", esp_err_to_name(cfg_err));
+        return ESP_FAIL;
+    }
     esp_wifi_set_ps(WIFI_PS_NONE);
 
     s_connect_retries = 0;
     s_max_connect_retries = max_retries;
     s_last_disc_reason = 0;
-    xEventGroupClearBits(s_wifi_ev, C5_WIFI_BIT_GOT_IP | C5_WIFI_BIT_FAILED);
+    xEventGroupClearBits(s_wifi_ev, C5_WIFI_BIT_GOT_IP | C5_WIFI_BIT_FAILED | C5_WIFI_BIT_DISCONNECTED);
     s_connecting = true;
 
     ESP_LOGI(TAG, "STA connect attempt: ssid='%s' band=%s ch=%u mode=%s",
@@ -1008,7 +1033,9 @@ static esp_err_t try_sta_connect_attempt(const char *ssid, const char *pass,
     if ((bits & C5_WIFI_BIT_GOT_IP) != 0) {
         return ESP_OK;
     }
+    xEventGroupClearBits(s_wifi_ev, C5_WIFI_BIT_DISCONNECTED);
     esp_wifi_disconnect();
+    xEventGroupWaitBits(s_wifi_ev, C5_WIFI_BIT_DISCONNECTED, pdFALSE, pdFALSE, pdMS_TO_TICKS(400));
     return ESP_FAIL;
 }
 
@@ -1027,13 +1054,18 @@ static uint32_t remaining_budget_ms(int64_t deadline_us, uint32_t cap_ms)
 static esp_err_t connect_wifi_credentials(const char *ssid, const char *pass, uint32_t timeout_ms)
 {
     int64_t deadline_us = (timeout_ms > 0) ? (esp_timer_get_time() + (int64_t)timeout_ms * 1000LL) : 0;
+    s_suppress_auto_reconnect = true;
+    esp_err_t res = ESP_FAIL;
+
     // Stop any in-flight scan and disable SoftAP so STA has exclusive 2.4/5 GHz channel agility.
     if (s_scanning) {
         s_scan_stage = 0;
         s_scanning = false;
         esp_wifi_scan_stop();
     }
+    xEventGroupClearBits(s_wifi_ev, C5_WIFI_BIT_DISCONNECTED);
     esp_wifi_disconnect();
+    xEventGroupWaitBits(s_wifi_ev, C5_WIFI_BIT_DISCONNECTED, pdFALSE, pdFALSE, pdMS_TO_TICKS(250));
     if (s_ap_active) {
         s_ap_active = false;
         ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
@@ -1065,19 +1097,22 @@ static esp_err_t connect_wifi_credentials(const char *ssid, const char *pass, ui
         budget = remaining_budget_ms(deadline_us, 10000);
         if (budget > 0 && try_sta_connect_attempt(ssid, pass, WIFI_BAND_MODE_5G_ONLY, ch_5g, false, 2, budget) == ESP_OK) {
             nvs_save_wifi_channel(c5_ha_get_wifi_channel());
-            return ESP_OK;
+            res = ESP_OK;
+            goto done;
         }
         if (has_pass && s_last_disc_reason != WIFI_REASON_NO_AP_FOUND) {
             budget = remaining_budget_ms(deadline_us, 8000);
             if (budget > 0 && try_sta_connect_attempt(ssid, pass, WIFI_BAND_MODE_5G_ONLY, ch_5g, true, 1, budget) == ESP_OK) {
                 nvs_save_wifi_channel(c5_ha_get_wifi_channel());
-                return ESP_OK;
+                res = ESP_OK;
+                goto done;
             }
         } else if (s_last_disc_reason == WIFI_REASON_NO_AP_FOUND) {
             budget = remaining_budget_ms(deadline_us, 9000);
             if (budget > 0 && try_sta_connect_attempt(ssid, pass, WIFI_BAND_MODE_5G_ONLY, 0, false, 1, budget) == ESP_OK) {
                 nvs_save_wifi_channel(c5_ha_get_wifi_channel());
-                return ESP_OK;
+                res = ESP_OK;
+                goto done;
             }
         }
     }
@@ -1086,19 +1121,22 @@ static esp_err_t connect_wifi_credentials(const char *ssid, const char *pass, ui
         budget = remaining_budget_ms(deadline_us, 8500);
         if (budget > 0 && try_sta_connect_attempt(ssid, pass, WIFI_BAND_MODE_2G_ONLY, ch_2g, false, 2, budget) == ESP_OK) {
             nvs_save_wifi_channel(c5_ha_get_wifi_channel());
-            return ESP_OK;
+            res = ESP_OK;
+            goto done;
         }
         if (has_pass && s_last_disc_reason != WIFI_REASON_NO_AP_FOUND) {
             budget = remaining_budget_ms(deadline_us, 6500);
             if (budget > 0 && try_sta_connect_attempt(ssid, pass, WIFI_BAND_MODE_2G_ONLY, ch_2g, true, 1, budget) == ESP_OK) {
                 nvs_save_wifi_channel(c5_ha_get_wifi_channel());
-                return ESP_OK;
+                res = ESP_OK;
+                goto done;
             }
         } else if (s_last_disc_reason == WIFI_REASON_NO_AP_FOUND) {
             budget = remaining_budget_ms(deadline_us, 7000);
             if (budget > 0 && try_sta_connect_attempt(ssid, pass, WIFI_BAND_MODE_2G_ONLY, 0, false, 1, budget) == ESP_OK) {
                 nvs_save_wifi_channel(c5_ha_get_wifi_channel());
-                return ESP_OK;
+                res = ESP_OK;
+                goto done;
             }
         }
     }
@@ -1107,17 +1145,21 @@ static esp_err_t connect_wifi_credentials(const char *ssid, const char *pass, ui
         budget = remaining_budget_ms(deadline_us, 8500);
         if (budget > 0 && try_sta_connect_attempt(ssid, pass, WIFI_BAND_MODE_5G_ONLY, 0, false, 1, budget) == ESP_OK) {
             nvs_save_wifi_channel(c5_ha_get_wifi_channel());
-            return ESP_OK;
+            res = ESP_OK;
+            goto done;
         }
         budget = remaining_budget_ms(deadline_us, 7000);
         if (budget > 0 && try_sta_connect_attempt(ssid, pass, WIFI_BAND_MODE_2G_ONLY, 0, false, 1, budget) == ESP_OK) {
             nvs_save_wifi_channel(c5_ha_get_wifi_channel());
-            return ESP_OK;
+            res = ESP_OK;
+            goto done;
         }
     }
 
     esp_wifi_set_band_mode(WIFI_BAND_MODE_AUTO);
-    return ESP_FAIL;
+done:
+    s_suppress_auto_reconnect = false;
+    return res;
 }
 
 static bool is_builtin_wifi_diag_idx(int idx)
@@ -1517,6 +1559,7 @@ static void wifi_event_handler(void *arg, esp_event_base_t base, int32_t id, voi
         s_wifi_connected = false;
         s_app_wifi_ready = false;
         s_got_ip_pending = false;
+        xEventGroupSetBits(s_wifi_ev, C5_WIFI_BIT_DISCONNECTED);
         if (s_cfg.sta_modem_sleep) {
             esp_wifi_set_ps(WIFI_PS_NONE);
         }
@@ -1526,7 +1569,7 @@ static void wifi_event_handler(void *arg, esp_event_base_t base, int32_t id, voi
             } else {
                 xEventGroupSetBits(s_wifi_ev, C5_WIFI_BIT_FAILED);
             }
-        } else if (!s_ap_active && s_has_saved_wifi) {
+        } else if (!s_ap_active && s_has_saved_wifi && !s_suppress_auto_reconnect) {
             esp_wifi_connect();
         }
     } else if (base == WIFI_EVENT && id == WIFI_EVENT_STA_CONNECTED) {

@@ -1149,7 +1149,7 @@ void app_main(void)
         .role_slug = "zigbee",
         .friendly_name = "XIAO C5 5G Zigbee Gateway",
         .model = "XIAO ESP32-C5",
-        .version = "1.0.8",
+        .version = "1.0.10",
         .sta_5g_only = true,
         .sta_modem_sleep = true,
     };

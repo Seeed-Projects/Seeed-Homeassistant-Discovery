@@ -1,6 +1,6 @@
 {
   "name": "XIAO C5 5G ESP-NOW Bridge",
-  "version": "1.0.0",
+  "version": "1.1.4",
   "home_assistant_domain": "seeed_ha_discovery",
   "funding_url": "https://www.seeedstudio.com/",
   "new_install_prompt_erase": true,
@@ -9,7 +9,10 @@
     {
       "chipFamily": "ESP32-C5",
       "parts": [
-        { "path": "firmware.factory.bin?v=1b41e06b", "offset": 0 }
+        {
+          "path": "firmware.factory.bin?v=06af219f",
+          "offset": 0
+        }
       ]
     }
   ]

@@ -139,7 +139,7 @@ void app_main(void)
         .role_slug = "otbr",
         .friendly_name = "XIAO C5 5G Thread Border Router",
         .model = "XIAO ESP32-C5",
-        .version = "1.0.2",
+        .version = "1.0.3",
         .sta_5g_only = true,
         .sta_modem_sleep = true,
         .enable_ipv6 = true,
