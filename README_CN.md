@@ -88,6 +88,64 @@
 
 > 💡 **提示**：通用固件支持自动芯片检测，连接 XIAO 开发板即可直接烧录！XIAO ESP32-C5 九款专机的完整上手说明与配置步骤见 [XIAO ESP32-C5 智能家居全功能套件指南](xiao-c5-suite/README_CN.md)。
 
+## 🏠 XIAO ESP32-C5 智能家居 9 合 1 工具套件
+
+基于 $6.9 美元的 **XIAO ESP32-C5**（原生支持 **5 GHz / 2.4 GHz 双频 Wi-Fi 6**、**BLE 5** 与 **IEEE 802.15.4**），无需焊接也不用写代码，打开[网页固件烧录器](https://seeed-projects.github.io/Seeed-Homeassistant-Discovery/flasher/#xiao-c5-suite)即可将同一块 XIAO ESP32-C5 一键刷成下面 9 款免编智能家居专机；每款专机的分步连网、配对与验证操作请参考 [XIAO ESP32-C5 套件完整教程](xiao-c5-suite/README_CN.md)。
+
+### T1 · Zigbee 3.0 无线网关（5 GHz / USB 协调器）
+
+让一块 XIAO ESP32-C5 插上 USB 充电头即可通过 5 GHz Wi-Fi 直连 Home Assistant 充当 Zigbee 3.0 网关，原生推送无线开关单击/双击/长按事件与温湿度/门磁传感数据（另提供配合 Zigbee2MQTT / ZHA 的 USB 直连版）。
+
+![T1 无线 Zigbee 网关方案图解](xiao-c5-suite/assets/card-t1-zigbee-gateway.jpg)
+
+### T2 · USB Thread 边界接收棒
+
+把 XIAO ESP32-C5 变成插在 Home Assistant 主机上的 OpenThread USB RCP 接收棒，配合官方 OTBR 插件即刻接入 Matter over Thread 设备，替代高价专用边界路由器。
+
+![T2 USB Thread 边界接收棒方案图解](xiao-c5-suite/assets/card-t2-thread-usb-stick.jpg)
+
+### T3 · 5 GHz 蓝牙代理与房间存在定位
+
+用 2.4 GHz 监听周边蓝牙传感与随身手机/手表信号，同时通过 5 GHz Wi-Fi 回传给 Home Assistant，彻底错开 2.4 GHz 信道冲突；内置设备页扫描列表与目标追踪开关，实现按房间粒度的蓝牙定位与 BTHome 代理。
+
+![T3 5 GHz 蓝牙代理与房间定位方案图解](xiao-c5-suite/assets/card-t3-ble-proxy.jpg)
+
+### T4 · 5 GHz 无线 Thread 边界路由器
+
+不拉网线也不用拖 USB 线，将 XIAO ESP32-C5 插在房间或走廊充电头上即可充当无线 Thread 边界路由器；在 `Seeed HA Discovery` 设备卡片点击 **Join HA Preferred Thread network** 一键并入家庭现有 Thread 网络。
+
+![T4 无线 Thread 边界路由器方案图解](xiao-c5-suite/assets/card-t4-thread-otbr.jpg)
+
+### T5 · 5 GHz ESP-NOW 极速无线按钮桥与按钮
+
+用两块 XIAO ESP32-C5 组成工作在干净 5 GHz 频段的 ESP-NOW 点对点快响遥控（约 15 ms 级响应，无需唤醒路由器重连 Wi-Fi），自动对频并识别单击、双击与长按，直接在 Home Assistant 绑定控灯或场景。
+
+![T5 5 GHz ESP-NOW 无线按钮与接收桥方案图解](xiao-c5-suite/assets/card-t5-espnow-bridge.jpg)
+
+### T6 · Zigbee 3.0 穿墙信号放大器
+
++20 dBm 常电 Zigbee 3.0 路由中继，插在网关与远端房间之间的电源插座即可增强网络覆盖；支持兼容 T1、Zigbee2MQTT 与 ZHA，并暴露板载黄灯定位开关。
+
+![T6 Zigbee 3.0 信号放大器方案图解](xiao-c5-suite/assets/card-t6-zigbee-repeater.jpg)
+
+### T7 · Thread 穿墙信号放大器
+
++20 dBm 常电 Thread FTD 路由放大器，支持 5 GHz Wi-Fi 配网并在 Home Assistant 设备卡片一键加入家庭首选 Thread 网格（亦保留 USB TLV 写入兜底），凭证本地持久生效、断网仍可中继。
+
+![T7 Thread 信号放大器方案图解](xiao-c5-suite/assets/card-t7-thread-repeater.jpg)
+
+### T8 · 无传感器 Wi-Fi 6 CSI 走动检测
+
+无需任何 PIR、雷达或摄像头，只靠一块插电的 XIAO ESP32-C5 提取 802.11 Wi-Fi 6 信道状态信息（CSI）水波纹变化，自动完成 6 秒空房基线校准，实时输出走动状态与活动强度分值。
+
+![T8 无传感器 Wi-Fi 走动检测方案图解](xiao-c5-suite/assets/card-t8-csi-motion.jpg)
+
+### T9 · 双频无线频谱与点位体检仪
+
+在贴装传感器前先用 XIAO ESP32-C5 实地扫描 2.4 GHz 与 5 GHz 周边接入点密度和拥堵度，在 Home Assistant 输出最干净的 Zigbee / Thread 黄金频道建议，并支持短按板载 **B（BOOT）** 键随时重测。
+
+![T9 双频无线频谱体检仪方案图解](xiao-c5-suite/assets/card-t9-rf-spectrum.jpg)
+
 ## ✨ 特点
 
 ### WiFi 版本

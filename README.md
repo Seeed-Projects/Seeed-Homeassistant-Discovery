@@ -88,6 +88,64 @@ Click the button below to add this integration to your Home Assistant:
 
 > 💡 **Tip**: Universal firmware supports auto chip detection — just connect your XIAO board and click flash! For step-by-step setup of all 9 XIAO ESP32-C5 roles, see the [XIAO ESP32-C5 Smart Home Suite Guide](xiao-c5-suite/README.md).
 
+## 🏠 XIAO ESP32-C5 9-in-1 Smart Home Toolkit
+
+Built on the $6.9 **XIAO ESP32-C5** (native **5 GHz / 2.4 GHz dual-band Wi-Fi 6**, **BLE 5**, and **IEEE 802.15.4**), turn one board into any of 9 ready-to-run smart home roles with zero soldering and zero coding via the [Web Firmware Flasher](https://seeed-projects.github.io/Seeed-Homeassistant-Discovery/flasher/#xiao-c5-suite). See the [XIAO ESP32-C5 Smart Home Suite Guide](xiao-c5-suite/README.md) for wiring, provisioning, and verification steps.
+
+### T1 · Wireless Zigbee 3.0 Gateway (5 GHz / USB Coordinator)
+
+Plug a XIAO ESP32-C5 into any USB charger to run a 5 GHz Wi-Fi Zigbee 3.0 hub directly into Home Assistant, exposing native single/double/long button events and Zigbee sensor telemetry (a dedicated USB NCP coordinator build for Zigbee2MQTT / ZHA is also included).
+
+![T1 Wireless Zigbee Gateway overview](xiao-c5-suite/assets/card-t1-zigbee-gateway.jpg)
+
+### T2 · USB Thread Border Stick
+
+Turn a XIAO ESP32-C5 into a wired OpenThread USB RCP dongle for your Home Assistant host and official OTBR add-on to commission local Matter over Thread devices without expensive third-party hubs.
+
+![T2 USB Thread Border Stick overview](xiao-c5-suite/assets/card-t2-thread-usb-stick.jpg)
+
+### T3 · 5 GHz Bluetooth Proxy & Room Presence
+
+Capture 2.4 GHz BLE advertisements and personal phone/watch RSSI while uplinking over 5 GHz Wi-Fi so Bluetooth and Wi-Fi never collide on 2.4 GHz; includes built-in nearby BLE scan controls and room-presence tracking on the Home Assistant device card.
+
+![T3 5 GHz Bluetooth Proxy and Room Presence overview](xiao-c5-suite/assets/card-t3-ble-proxy.jpg)
+
+### T4 · 5 GHz Wireless Thread Border Router
+
+Place a standalone Thread Border Router in any room or hallway over 5 GHz Wi-Fi without running Ethernet or USB cables; click **Join HA Preferred Thread network** on the `Seeed HA Discovery` device page to merge straight into your home Thread mesh.
+
+![T4 Wireless Thread Border Router overview](xiao-c5-suite/assets/card-t4-thread-otbr.jpg)
+
+### T5 · 5 GHz ESP-NOW Instant Button Bridge & Remote
+
+Pair two XIAO ESP32-C5 boards over a clean 5 GHz ESP-NOW link (~15 ms latency with zero Wi-Fi wake delay on the button), automatically syncing channel and delivering single, double, and long-press triggers into Home Assistant.
+
+![T5 5 GHz ESP-NOW Bridge and Wireless Button overview](xiao-c5-suite/assets/card-t5-espnow-bridge.jpg)
+
+### T6 · Zigbee 3.0 Signal Repeater
+
+Always-on +20 dBm Zigbee 3.0 router extender that rescues far-room sensors behind thick walls; pairs universally with T1, Zigbee2MQTT, and ZHA and exposes a controllable onboard locate LED.
+
+![T6 Zigbee 3.0 Signal Repeater overview](xiao-c5-suite/assets/card-t6-zigbee-repeater.jpg)
+
+### T7 · Thread Mesh Signal Repeater
+
+Always-on +20 dBm Thread FTD router extender with 5 GHz Wi-Fi onboarding and one-click Home Assistant preferred-network join on the device card (plus optional USB TLV fallback), retaining credentials locally even outside Wi-Fi range.
+
+![T7 Thread Mesh Signal Repeater overview](xiao-c5-suite/assets/card-t7-thread-repeater.jpg)
+
+### T8 · Sensor-Free Wi-Fi 6 CSI Motion Detection
+
+Detect room walking and movement intensity from 802.11 Wi-Fi 6 Channel State Information ripples between your router and a bare XIAO ESP32-C5 — no PIR, radar, or camera needed, with automatic 6-second empty-room baseline calibration.
+
+![T8 Sensor-Free Wi-Fi Motion Detection overview](xiao-c5-suite/assets/card-t8-csi-motion.jpg)
+
+### T9 · Dual-Band RF Spectrum & Placement Scanner
+
+Survey 2.4 GHz and 5 GHz neighbor AP congestion room by room before mounting sensors, reporting non-overlapping Zigbee and Thread channel recommendations in Home Assistant with instant **B (BOOT)** button rescanning.
+
+![T9 RF Spectrum and Placement Scanner overview](xiao-c5-suite/assets/card-t9-rf-spectrum.jpg)
+
 ## ✨ Features
 
 ### WiFi Version
