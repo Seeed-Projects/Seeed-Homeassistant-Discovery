@@ -923,33 +923,34 @@
                             <div class="card-title" data-en="Thread Mesh Signal Repeater" data-zh="Thread 穿墙信号放大器">Thread Mesh Signal Repeater</div>
                             <div class="card-chips">
                                 <span class="card-chip seeed">XIAO ESP32-C5</span>
+                                <span class="card-chip ble">5 GHz Wi-Fi</span>
                                 <span class="card-chip">+20 dBm FTD</span>
                             </div>
                         </div>
                     </div>
-                    <p class="card-description" data-en="+20 dBm mains-powered Thread router that extends your Matter-over-Thread mesh coverage across walls." data-zh="+20 dBm 常电 Thread 路由放大器，插在走廊扩展全屋 Matter over Thread 网格信号覆盖。">
-                        +20 dBm mains-powered Thread router that extends your Matter-over-Thread mesh coverage across walls.
+                    <p class="card-description" data-en="+20 dBm mains-powered Thread router with 5 GHz Wi-Fi onboarding. Join Home Assistant's preferred Thread network in 1 click." data-zh="+20 dBm 常电 Thread 路由放大器（支持 5 GHz Wi-Fi 配网），可在 HA 设备卡片一键加入家庭 Thread 网络。">
+                        +20 dBm mains-powered Thread router with 5 GHz Wi-Fi onboarding. Join Home Assistant's preferred Thread network in 1 click.
                     </p>
                     <div class="card-features">
                         <span class="feature-tag">+20 dBm FTD</span>
-                        <span class="feature-tag" data-en="1-Click USB TLV" data-zh="一键写入凭据">1-Click USB TLV</span>
+                        <span class="feature-tag" data-en="1-Click Join HA" data-zh="HA 一键入网">1-Click Join HA</span>
                         <span class="feature-tag">Thread Mesh</span>
                     </div>
-                    <esp-web-install-button manifest="./firmware/XIAO_ESP32C5_Suite/T7_Thread_Repeater/manifest.json">
-                        <button slot="activate" data-en="Step 1 · Install Firmware" data-zh="第 1 步 · 安装固件">Step 1 · Install Firmware</button>
+                    <esp-web-install-button manifest="./firmware/XIAO_ESP32C5_Suite/T7_Thread_Repeater/manifest.json?v=1.1.0">
+                        <button slot="activate" data-en="Install Firmware" data-zh="安装固件">Install Firmware</button>
                     </esp-web-install-button>
                     <div class="unsupported" data-en="Browser not supported" data-zh="浏览器不支持">Browser not supported</div>
                     <details class="card-drawer">
-                        <summary data-en="🔑 Step 2 · Write HA Thread Credential" data-zh="🔑 第 2 步 · 写入家庭 Thread 凭据">🔑 Step 2 · Write HA Thread Credential</summary>
-                        <div class="drawer-code" data-en="1. Keep USB plugged in after Step 1.
-2. Copy Active Dataset TLV from HA (Settings -> Thread -> Configure -> ⓘ).
-3. Paste below and click Write; move to a hallway charger once LED turns solid ON." data-zh="1. 刷完保持 USB 线插在电脑上。
-2. 在 HA「设置 → 设备与服务 → Thread → 配置 → 点 ⓘ」复制 Active Dataset TLV。
-3. 粘贴到下方点击写入，黄灯变常亮后插到走廊充电头即可。">1. Keep USB plugged in after Step 1.
-2. Copy Active Dataset TLV from HA (Settings -> Thread -> Configure -> ⓘ).
-3. Paste below and click Write; move to a hallway charger once LED turns solid ON.</div>
-                        <input id="t7-tlv-input" class="tlv-input" type="text" placeholder="0e080000000000010000..." />
-                        <button class="mini-action-btn" onclick="provisionT7ThreadTlv(this)" data-en="Write TLV via USB" data-zh="通过 USB 写入凭据">Write TLV via USB</button>
+                        <summary data-en="📖 How to Use (1-Click Join / USB Fallback)" data-zh="📖 使用步骤（HA 一键入网 / 离线 USB 兜底）">📖 How to Use (1-Click Join / USB Fallback)</summary>
+                        <div class="drawer-code" data-en="1. Flash and connect to 5 GHz Wi-Fi in the popup (or Seeed-C5-... hotspot).
+2. Add XIAO C5 Thread Mesh Repeater in HA (Seeed HA Discovery v3.14.0+).
+3. Click 'Join HA Preferred Thread network'; move to a hallway outlet once LED turns solid ON." data-zh="1. 刷入后在弹窗连接 5 GHz Wi-Fi（或连 Seeed-C5-... 热点配网）。
+2. 在 HA 添加 XIAO C5 Thread Mesh Repeater（需 Seeed HA Discovery v3.14.0+）。
+3. 点「Join HA Preferred Thread network」一键入网，黄灯常亮后移到走廊插座即可。">1. Flash and connect to 5 GHz Wi-Fi in the popup (or Seeed-C5-... hotspot).
+2. Add XIAO C5 Thread Mesh Repeater in HA (Seeed HA Discovery v3.14.0+).
+3. Click 'Join HA Preferred Thread network'; move to a hallway outlet once LED turns solid ON.</div>
+                        <input id="t7-tlv-input" class="tlv-input" type="text" placeholder="(Optional offline fallback) TLV: 0e080000000000010000..." />
+                        <button class="mini-action-btn" onclick="provisionT7ThreadTlv(this)" data-en="Write TLV via USB (Offline Fallback)" data-zh="通过 USB 写入凭据（离线兜底）">Write TLV via USB (Offline Fallback)</button>
                         <div id="t7-tlv-status" style="margin-top:0.35rem;font-size:0.75rem;"></div>
                     </details>
                 </div>
@@ -1277,8 +1278,8 @@
                 statusEl.style.color = color;
                 statusEl.textContent = zh ? zhText : enText;
             };
-            if (!/^[0-9a-fA-F]{20,}$/.test(hex)) {
-                show('#ffb454', '请先粘贴从 HA 复制的 Thread 凭据（一长串 0-9、a-f 字符）', 'Paste the Thread dataset TLV copied from Home Assistant (hex characters only)');
+            if (!/^[0-9a-fA-F]{20,}$/.test(hex) || (hex.length % 2) !== 0) {
+                show('#ffb454', '请先粘贴从 HA 复制的 Thread 凭据（一长串偶数位 0-9、a-f 字符）', 'Paste the complete Thread dataset TLV (even-length hex characters only)');
                 return;
             }
             if (!('serial' in navigator)) {

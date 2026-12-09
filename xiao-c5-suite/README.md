@@ -201,18 +201,18 @@ On first boot with no saved external credentials, T4 forms a standalone `XIAO-C5
 **Prerequisites** — An existing Zigbee gateway such as T1, Zigbee2MQTT, or ZHA.
 
 1. **Open your existing network for pairing**. Turn on **Permit Join (10 min)** on T1, click **Permit join** in Zigbee2MQTT, or go to **Zigbee Home Automation → Add device** in ZHA.
-2. **Power on the repeater**. After flashing T6, plug it into USB power near the gateway first. A blinking yellow LED means it is searching to join; once the LED turns solid ON, move it to an outlet halfway between the gateway and the target room and keep it powered.
-3. **Verify far-room devices**. Place a button or sensor at its normal location, trigger it several times, and confirm HA receives every event. On T1, inspect **Paired Zigbee Devices** and **Last Zigbee Event** to verify joining and event delivery. To evaluate coverage improvement, keep the button and gateway in the same spots and compare reporting before and after powering the repeater. With Zigbee2MQTT or ZHA, you can also look for `XIAO-C5-ZB-Repeater` in the network map to inspect its links.
-4. **Pair to a different network**. While powered on, hold T6's **BOOT** button for about 5 seconds until the yellow LED starts blinking again, then open pairing on the target Zigbee gateway.
+2. **Power on the repeater**. Flash T6 (check `Erase device` in the flash dialog when switching from another role) and plug it into USB power near the gateway first. A blinking yellow LED means it is searching to join; once solid ON, move it to an outlet halfway between the gateway and the target room and keep it powered.
+3. **Verify joining and far-room devices**. In Zigbee2MQTT or ZHA, the repeater identifies as `XIAO-C5-ZB-Repeater` and exposes a locate-LED light entity to toggle the onboard yellow LED; on T1, inspect **Paired Zigbee Devices** and **Last Zigbee Event** to confirm pairing. Place a button or sensor in its normal room, trigger it several times to verify HA receives every event, and inspect links in the Zigbee2MQTT or ZHA network map.
+4. **Pair to a different network**. While powered on, hold **B (BOOT)** on the board for about 5 seconds until the yellow LED starts blinking again, then open pairing on the target Zigbee gateway.
 
 ### T7 Thread Repeater
 
-**Prerequisites** — A running Thread network and access to its **Active Dataset TLV**.
+**Prerequisites** — An active Thread network in Home Assistant (such as T2, T4, or an Apple/Google Border Router) and `Seeed HA Discovery` v3.14.0 or later.
 
-1. **Keep USB connected after flashing**. Install T7 firmware on the flasher page, close the finish dialog, and leave the C5 connected to your computer.
-2. **Copy home Thread credentials**. In HA under **Settings → Connectivity → Thread**, open **Network info** for the target network and copy the complete **Active Dataset TLV**. If HA has not imported the credentials yet, follow the [credentials guide](https://www.home-assistant.io/integrations/thread/#understanding-the-thread-configuration-page) first.
-3. **Write credentials to the repeater**. Expand **Step 2 · Write Home Thread Credentials** on card T7, paste the TLV string, click **Write Credentials via USB**, and pick the repeater's serial port in the browser.
-4. **Confirm join**. Once the page confirms the write, the repeater reboots. Wait for the yellow LED to change from blinking to solid ON, then move it to a permanently powered outlet in a hallway or between the target room and your border router. Control a target Thread device in HA and confirm state feedback returns. Adding new Matter over Thread devices still uses the HA phone app to scan the device's Matter QR code.
+1. **Flash and connect Wi-Fi**. Install T7 firmware on the flasher page (check `Erase device` in the flash dialog when switching from another role) and connect to your 5 GHz Wi-Fi in the post-flash popup (or via the `Seeed-C5-...` hotspot).
+2. **Add to Home Assistant**. Open **Settings → Devices & services** in HA and add the discovered `XIAO C5 Thread Mesh Repeater` device.
+3. **Join HA Thread network in 1 click**. On the T7 device card, click **`Join HA Preferred Thread network`** and wait for **Thread Network Name**, **Thread Channel**, and **Thread Role** (`child` or `router`) to update and the yellow LED to turn solid ON. For offline setups without Wi-Fi, you can still write the TLV via USB inside card T7's expandable drawer.
+4. **Relocate and reset**. Once joined, move T7 to a permanently powered outlet in a hallway between your border router and target room (saved Thread credentials persist locally even if Wi-Fi signal is weak there) and test controlling a far-room Thread device. To switch networks later, hold **B (BOOT)** for about 5 seconds while powered to erase saved settings and re-pair.
 
 ### T8 Wi-Fi Motion Detection
 
@@ -237,7 +237,7 @@ On first boot with no saved external credentials, T4 forms a standalone `XIAO-C5
 | Cannot find the Wi-Fi setup page after flashing | Join the C5's `Seeed-C5-...` hotspot and open `http://192.168.4.1` in a browser. |
 | Gateway appears in HA, but a newly paired Zigbee button or sensor is missing | Check the paired count and join log on T1 first, then open **Seeed HA Discovery → Devices** for child device cards. Press a button once or wait for a sensor's first report. |
 | T6 yellow LED keeps blinking | Confirm your existing Zigbee gateway has pairing enabled, then move the repeater closer to the gateway to pair. |
-| T7 yellow LED keeps blinking after writing credentials | Verify you copied the full **Active Dataset TLV** of the target Thread network, then move the repeater closer to the border router and write again. |
+| T7 yellow LED keeps blinking after joining | Verify a preferred network is configured in HA under **Settings → Devices & services → Thread**, click **Join HA Preferred Thread network** again, and move the repeater closer to your border router. |
 | Want to repurpose a C5 board for another role | Plug the board back into your computer and flash from the new role's card. Check **Erase device** to clear previous settings when switching roles, then follow the new role's setup steps. |
 
 For developers adding new T1 Zigbee device support, see the [bilingual development guide](firmware/t1-zigbee-5g-gateway/AGENTS.md).

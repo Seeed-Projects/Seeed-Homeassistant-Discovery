@@ -201,18 +201,18 @@ python3 -m http.server --bind 127.0.0.1 --directory docs 8090
 **准备**　已有一台 Zigbee 网关，如 T1、Zigbee2MQTT 或 ZHA。
 
 1. **开放现有网络入网**。T1 打开 **Permit Join (10 min)**，Zigbee2MQTT 点 **允许入网（Permit join）**，ZHA 进入 **Zigbee Home Automation → 添加设备**。
-2. **给中继供电**。烧录 T6 后，先在网关附近接到 USB 电源。黄灯闪烁时正在尝试入网，常亮后可移到网关与目标房间之间的插座，保持供电。
-3. **验证远端设备**。把按钮或传感器放到平时要用的位置，连做几次动作，检查 HA 是否每次收到。在 T1 上看 **Paired Zigbee Devices** 和 **Last Zigbee Event** 确认入网和事件到达。要评估中继有没有改善覆盖，可保持按钮和网关的位置不变，对比中继通电前后的上报情况。使用 Zigbee2MQTT 或 ZHA 时，还可以在网络拓扑中查找 `XIAO-C5-ZB-Repeater`，检查显示的连接关系。
-4. **换网配对**。通电后长按 T6 的 **BOOT** 键约 5 秒，看到黄灯重新闪烁后，在目标 Zigbee 网关开放入网。
+2. **给中继供电**。刷入 T6（从其他角色切换时在烧录弹窗勾选 `Erase device`），先在网关附近接到 USB 电源。黄灯闪烁时正在尝试入网，常亮后可移到网关与目标房间之间的插座，保持供电。
+3. **验证入网与远端设备**。中继在 Zigbee2MQTT 或 ZHA 中会识别为 `XIAO-C5-ZB-Repeater` 并暴露一个可控板载黄灯的灯控实体，在 T1 上也可查看 **Paired Zigbee Devices** 和 **Last Zigbee Event** 确认入网与定位。把按钮或传感器放到平时要用的位置，连做几次动作检查 HA 是否每次收到，并通过 Zigbee2MQTT 或 ZHA 的网络拓扑查看连接关系。
+4. **换网配对**。通电后长按板上的 **B（BOOT）** 键约 5 秒，看到黄灯重新闪烁后，在目标 Zigbee 网关开放入网。
 
 ### T7 Thread 中继
 
-**准备**　已有运行中的 Thread 网络，并能取得该网络的 **Active Dataset TLV**。
+**准备**　Home Assistant 中已有运行的 Thread 网络（如 T2、T4 或 Apple/Google 边界路由器），并已安装 `Seeed HA Discovery` v3.14.0 及以上版本。
 
-1. **烧录后保持 USB 连接**。在烧录页安装 T7 固件，关闭烧录弹窗，C5 继续接在电脑上。
-2. **复制家庭 Thread 凭据**。在 HA 的 **设置 → 连接 → Thread** 打开目标网络的 **网络信息**，复制完整的 **Active Dataset TLV**。如果 HA 尚未导入已有网络的凭据，先按[凭据说明](https://www.home-assistant.io/integrations/thread/#understanding-the-thread-configuration-page)导入。
-3. **写入中继**。展开烧录页 T7 卡片的 **第 2 步 · 写入家庭 Thread 凭据**，粘贴凭据，点 **通过 USB 写入凭据**，在浏览器重新选择中继板的串口。
-4. **确认入网**。网页确认写入后，中继会重启。等黄灯从闪烁变为常亮，再把它移到走廊或目标房间与边界路由器之间的常供电位置。用 HA 控制目标 Thread 设备并查看状态是否返回。添加新的 Matter over Thread 设备时，仍用 HA 手机 App 扫描该设备的 Matter 二维码。
+1. **烧录并连网**。在烧录页安装 T7 固件（从其他角色切换时在烧录弹窗勾选 `Erase device`），按烧录完成后的弹窗提示连上家庭 5 GHz Wi-Fi（或连接 `Seeed-C5-...` 热点配网）。
+2. **接入 Home Assistant**。打开 HA **设置 → 设备与服务**，添加发现的 `XIAO C5 Thread Mesh Repeater` 设备。
+3. **一键加入家庭 Thread 网络**。进入 T7 设备页点击 **`Join HA Preferred Thread network`**，等待 **Thread Network Name**、**Thread Channel** 与 **Thread Role**（变为 `child` 或 `router`）更新，板载黄灯由闪烁变为常亮即入网成功。若用于无 Wi-Fi 环境，也可展开烧录页 T7 卡片折叠栏通过 USB 写入 TLV 凭据。
+4. **移至中继位置并换网**。确认入网后可将 T7 拔下并插到边界路由器与目标房间之间的走廊常供电插座（已保存的 Thread 凭据在本地持久生效，即使走廊 Wi-Fi 较弱也能正常中继），控制远端 Thread 设备验证状态返回。需要换网时，通电状态下长按 **B（BOOT）** 键约 5 秒清空配置后重新配对即可。
 
 ### T8 Wi-Fi 走动检测
 
@@ -237,7 +237,7 @@ python3 -m http.server --bind 127.0.0.1 --directory docs 8090
 | 烧录后找不到 Wi-Fi 配网页                            | 连接 C5 的`Seeed-C5-...` 热点，在浏览器打开 `http://192.168.4.1`。                                                |
 | 在 HA 看到了网关，找不到刚配对的 Zigbee 按钮或传感器 | 先看 T1 的配对计数和加入记录，再到**Seeed HA Discovery → 设备** 查看子设备卡片。按钮按一次，传感器等它首次上报。 |
 | T6 黄灯持续闪烁                                      | 确认现有 Zigbee 网关已开放入网，再把中继移到网关附近配对。                                                        |
-| T7 写入凭据后黄灯持续闪烁                            | 核对是否复制了目标 Thread 网络的完整**Active Dataset TLV**，再把中继靠近边界路由器重新写入。                      |
+| T7 入网后黄灯持续闪烁                            | 确认 HA **设置 → 设备与服务 → Thread** 中已设有首选网络，再点击一次 **Join HA Preferred Thread network** 并将中继靠近边界路由器。 |
 | 想把一块 C5 改成另一款工具                           | 把板子接回电脑，在新角色的卡片烧录。切换用途并清除旧配置时选择**Erase device**，然后按新角色的流程接入。          |
 
 开发者新增 T1 设备适配时，可参阅[中英双语开发指南](firmware/t1-zigbee-5g-gateway/AGENTS.md)。

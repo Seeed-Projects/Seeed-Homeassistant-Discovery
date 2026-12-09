@@ -1750,7 +1750,7 @@ static void housekeep_and_usb_task(void *arg)
 
     uint8_t rx_ring[300];
     size_t rx_len = 0;
-    char line_buf[280];
+    static char line_buf[640];
     size_t line_len = 0;
     int boot_hold_ticks = 0;
     uint32_t tick = 0;
