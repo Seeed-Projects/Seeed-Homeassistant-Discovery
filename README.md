@@ -50,8 +50,6 @@ Click the button below to add this integration to your Home Assistant:
 
 [![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Seeed-Projects&repository=Seeed-Homeassistant-Discovery&category=integration)
 
-> **Prerequisites**: Your Home Assistant must have [HACS](https://hacs.xyz/) installed
-
 ## 🔌 Web Firmware Flasher
 
 **Don't want to set up Arduino IDE?** Use our web-based firmware flasher to program your device directly from the browser!
