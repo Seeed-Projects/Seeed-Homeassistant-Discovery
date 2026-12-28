@@ -50,6 +50,8 @@ Click the button below to add this integration to your Home Assistant:
 
 [![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Seeed-Projects&repository=Seeed-Homeassistant-Discovery&category=integration)
 
+> **Note**: Home Assistant 2026.11+ includes **Marketplace** built in (no separate HACS installation needed). Home Assistant 2026.7–2026.10 still requires [HACS](https://hacs.xyz/).
+
 ## 🔌 Web Firmware Flasher
 
 **Don't want to set up Arduino IDE?** Use our web-based firmware flasher to program your device directly from the browser!
@@ -269,16 +271,22 @@ This project consists of four parts:
 
 ### 1. Install Home Assistant Integration
 
-**Method A: One-Click Installation via HACS (Recommended)**
+**Method A: One-Click Installation via Marketplace / HACS (Recommended)**
 
 Click the "One-Click Installation" button above, or add manually:
 
-1. Open HACS → Integrations
-2. Click "⋮" in the top right → "Custom repositories"
-3. Enter `https://github.com/Seeed-Projects/Seeed-Homeassistant-Discovery`
-4. Select category "Integration"
-5. Click Add, then search for "Seeed HA Discovery" and install
-6. Restart Home Assistant
+- **Home Assistant 2026.11+ (Marketplace)**:
+  1. Go to **Settings → Marketplace**
+  2. In the upper-right corner, select **Add from link**
+  3. Enter `https://github.com/Seeed-Projects/Seeed-Homeassistant-Discovery`, add the repository, and install **Seeed HA Discovery**
+  4. Restart Home Assistant
+- **Home Assistant 2026.7–2026.10 (HACS)**:
+  1. Open **HACS → Integrations**
+  2. Click **"⋮"** in the top right → **"Custom repositories"**
+  3. Enter `https://github.com/Seeed-Projects/Seeed-Homeassistant-Discovery`
+  4. Select category **"Integration"**
+  5. Click **Add**, then search for **"Seeed HA Discovery"** and install
+  6. Restart Home Assistant
 
 **Method B: Manual Installation**
 
@@ -902,7 +910,7 @@ Refer to [Home Assistant Sensor Documentation](https://www.home-assistant.io/int
 - MJPEG stream: `http://<device_ip>:82/stream`
 
 **In Home Assistant:**
-Once the device is discovered, a camera entity will be automatically added with 4 FPS refresh rate. If `camera_proxy_stream` returns 403 with `token=undefined` in the URL, update the integration to **v3.9.0** or newer via HACS.
+Once the device is discovered, a camera entity will be automatically added with 4 FPS refresh rate. If `camera_proxy_stream` returns 403 with `token=undefined` in the URL, update the integration to **v3.9.0** or newer via Marketplace / HACS.
 
 ### Q8: Multiple devices using the same code, can HA distinguish them?
 
