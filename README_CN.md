@@ -50,7 +50,7 @@
 
 [![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Seeed-Projects&repository=Seeed-Homeassistant-Discovery&category=integration)
 
-> **前提条件**：你的 Home Assistant 必须已安装 [HACS](https://hacs.xyz/)
+> **说明**：Home Assistant 2026.11 及以上版本已内置 **Marketplace**（无需单独安装 HACS）；Home Assistant 2026.7–2026.10 仍需先安装 [HACS](https://hacs.xyz/)。
 
 ## 🔌 网页固件烧录器
 
@@ -271,16 +271,22 @@ void loop() {
 
 ### 1. 安装 Home Assistant 集成
 
-**方法 A: 通过 HACS 一键安装（推荐）**
+**方法 A: 通过 Marketplace / HACS 一键安装（推荐）**
 
 点击上方的 "一键安装" 按钮，或者手动添加：
 
-1. 打开 HACS → 集成
-2. 点击右上角 "⋮" → "自定义存储库"
-3. 输入 `https://github.com/Seeed-Projects/Seeed-Homeassistant-Discovery`
-4. 类别选择 "Integration"
-5. 点击添加，然后搜索 "Seeed HA Discovery" 并安装
-6. 重启 Home Assistant
+- **Home Assistant 2026.11+（Marketplace）**：
+  1. 打开 **设置 → Marketplace**（Settings → Marketplace）
+  2. 点击右上角的 **Add from link**（从链接添加）
+  3. 输入 `https://github.com/Seeed-Projects/Seeed-Homeassistant-Discovery`，添加仓库后安装 **Seeed HA Discovery**
+  4. 重启 Home Assistant
+- **Home Assistant 2026.7–2026.10（HACS）**：
+  1. 打开 **HACS → 集成**
+  2. 点击右上角 **"⋮"** → **"自定义存储库"**
+  3. 输入 `https://github.com/Seeed-Projects/Seeed-Homeassistant-Discovery`
+  4. 类别选择 **"Integration"**
+  5. 点击**添加**，然后搜索 **"Seeed HA Discovery"** 并安装
+  6. 重启 Home Assistant
 
 **方法 B: 手动安装**
 
@@ -904,7 +910,7 @@ ble.addSwitch("led", "LED");  // 可以添加开关等可控实体
 - MJPEG 视频流: `http://<设备IP>:82/stream`
 
 **在 Home Assistant 中：**
-设备被发现后，会自动添加一个摄像头实体，以 4 FPS 刷新率显示画面。若出现 `camera_proxy_stream` 返回 403 且 URL 中 `token=undefined`，请通过 HACS 更新集成至 **v3.9.0** 或更高版本。
+设备被发现后，会自动添加一个摄像头实体，以 4 FPS 刷新率显示画面。若出现 `camera_proxy_stream` 返回 403 且 URL 中 `token=undefined`，请通过 Marketplace / HACS 更新集成至 **v3.9.0** 或更高版本。
 
 ### Q8: 多个设备使用相同代码，HA 能区分吗？
 
